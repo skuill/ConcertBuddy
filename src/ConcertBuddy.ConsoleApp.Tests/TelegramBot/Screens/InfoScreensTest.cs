@@ -1,4 +1,5 @@
 using ConcertBuddy.ConsoleApp.TelegramBot.Callback;
+using ConcertBuddy.ConsoleApp.TelegramBot.Handler;
 using ConcertBuddy.ConsoleApp.TelegramBot.Screens;
 using Shouldly;
 
@@ -6,7 +7,8 @@ namespace ConcertBuddy.ConsoleApp.Tests.TelegramBot.Screens;
 
 public class InfoScreensTest
 {
-    private readonly InfoScreens _screens = new(new CallbackCodec());
+    // The username comes from getMe on start; until then the help has no inline line.
+    private readonly InfoScreens _screens = new(new CallbackCodec(), new BotIdentity());
 
     [Fact]
     public void Start_FirstName_GreetingExamplesHelpAndAbout()
@@ -48,6 +50,20 @@ public class InfoScreensTest
             🏠 Menu → m | ℹ️ About → i
             preview: none
             """.ReplaceLineEndings("\n"));
+    }
+
+    [Fact]
+    public void Help_BotKnowsItsUsername_InlineSearchWithThatUsername()
+    {
+        // Arrange
+        var screens = new InfoScreens(new CallbackCodec(), new BotIdentity { Username = "test_concert_buddy_bot" });
+
+        // Act
+        var html = screens.Help().Html;
+
+        // Assert
+        html.ShouldEndWith("📖 <b>Biography:</b> on the artist card.\n"
+            + "💬 <b>In any chat:</b> type <code>@test_concert_buddy_bot Metallica</code> and send the artist.");
     }
 
     [Fact]

@@ -21,6 +21,7 @@ A flow keeps one message and replaces what it shows: a `Screen` is the HTML text
 | Upcoming | the card, Upcoming of a setlist | the next ten concerts, soonest first, from the first setlist.fm page (its newest twenty; an artist with more concerts ahead may miss the soonest, All on setlist.fm shows them, #50 brings a real source), a note that fans add them and no tickets are sold, Artist |
 | Setlist | the setlists, the upcoming concerts, a share link | rich: a table of songs with notes, sets and encores, a summary, the info of the fans and the setlist.fm link (its terms ask for it); Copy setlist, Send to a chat, Share link, Setlists (or Upcoming) |
 | Shared setlist card | Send to a chat, in any chat | sent by the user through inline mode: the same table with the song names as text, Open in ConcertBuddy |
+| Shared artist card | `@bot <name>` in any chat | sent by the user through inline mode: the flag, the name and what the artist is at once; the start of the Wikipedia article and its preview added right after it was sent; Open in ConcertBuddy |
 | Top tracks | the card | edited in place, the ListenBrainz top 10 as buttons, Artist; "busy, try again" when ListenBrainz fails, "no top tracks yet" only when it has none |
 | Track | a song of a setlist or of the top tracks | a **new** rich message, so the setlist stays: the audio player, Lyrics, Copy name, ❌ |
 | Track lyrics | Lyrics, Hide lyrics of the track | the same message: the lyrics under the player, or without them |
@@ -57,10 +58,19 @@ Data that starts with `/` belongs to the old commands; only `/delete` is left (t
 
 ## Sharing a setlist
 
-- **Send to a chat** is a `switch_inline_query` button with `s_<setlist id>`: Telegram asks for a chat and types `@bot s_<id>` there, the bot answers the inline query (`ShareCommand`) with one article, the setlist card. The song names are text: a callback button in someone else's chat would come back without a message the bot can edit. The card has Open in ConcertBuddy, a link to the bot. Other inline queries get no results for now (search by name: #14).
+- **Send to a chat** is a `switch_inline_query` button with `s_<setlist id>`: Telegram asks for a chat and types `@bot s_<id>` there, the bot answers the inline query (`ShareCommand`) with one article, the setlist card. The song names are text: a callback button in someone else's chat would come back without a message the bot can edit. The card has Open in ConcertBuddy, a link to the bot. Any other inline query is a search by name (below).
 - **Share link** opens Telegram's share dialog with `https://t.me/<bot>?start=s_<setlist id>` and a caption. The bot username comes from `getMe` on start (`BotIdentity`): the test and the production bot differ.
 - **Opening a link** sends `/start s_<setlist id>`: the bot answers "Opening the shared setlist…" and edits it into the setlist with all its buttons (`SharedSetlistCommand`); Setlists leads to the first screen of the artist's setlists.
-- Inline mode must be on in BotFather (`/setinline`) for each bot, otherwise Telegram does not send the inline queries. The bot asks for inline queries in every `getUpdates` (`allowed_updates`), because Telegram keeps the list of the last request that set one.
+- Inline mode must be on in BotFather (`/setinline`) for each bot, otherwise Telegram does not send the inline queries. The bot asks for inline queries and chosen inline results in every `getUpdates` (`allowed_updates`), because Telegram keeps the list of the last request that set one.
+
+## Inline search by name (#14)
+
+`@bot metallica` in any chat lists the artists; the user sends one of them into that chat as a card. Telegram may send a query while the user types, and the bot shares MusicBrainz (1 request per second) and Wikimedia (3 per second) with every user, so the card comes in two steps:
+
+- **The query** (`InlineSearchCommand`): at least 2 letters or digits (U2), otherwise no results and no search. One artist search with the usual turns (MusicBrainz, then Wikidata), up to 5 articles with the id `a_<mbid>`: the title is the flag and the name, the description what the artist is. The message of each one is the light card from the search alone (flag, name, description, no preview) with Open in ConcertBuddy. Telegram may give the same answer to the same query from anyone for 300 s; when the services are busy, no results and no cache.
+- **The sent card** (`InlineCardCommand`): Telegram reports the sent result (`chosen_inline_result`) only when inline feedback is on in BotFather (`/setinlinefeedback`). The bot loads the artist (cached for a day) and edits the message through `inline_message_id`: the start of the Wikipedia article (up to 600 characters, as on the card) and the article as the preview with the photo. Telegram gives `inline_message_id` only for a message with an inline keyboard, so the Open button is needed for this too. The message is edited only to add something; when the artist does not load, the light card stays, still a correct message. Sent setlists are reported too and ignored.
+- **Open in ConcertBuddy** is `https://t.me/<bot>?start=a_<mbid>`: the bot answers "Opening the artist…" and edits it into the artist card without the way back to a search (`SharedArtistCommand`). `a_` followed by anything but an MBID in its usual form (with dashes) opens the start menu.
+- The help shows `@<bot username> Metallica` once the bot knows its username.
 
 ## Commands and the bot profile
 

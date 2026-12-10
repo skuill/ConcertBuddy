@@ -1,5 +1,6 @@
 using ConcertBuddy.ConsoleApp.TelegramBot.Callback;
 using ConcertBuddy.ConsoleApp.TelegramBot.Command.Abstract;
+using ConcertBuddy.ConsoleApp.TelegramBot.Handler;
 using ConcertBuddy.ConsoleApp.TelegramBot.Screens;
 using FakeItEasy;
 using Microsoft.Extensions.Options;
@@ -247,14 +248,119 @@ public class ArtistScreensTest
         result.Screen.Keyboard.InlineKeyboard.First().First().CallbackData.ShouldBe($"b|{Mbid}");
     }
 
+    [Fact]
+    public void SharedCard_SearchResult_LightCardWithOpenInTheBot()
+    {
+        // Act
+        var card = CreateScreens(topTracks: true).SharedCard(TestArtist.Metallica());
+
+        // Assert: no services asked, the search result is all the card needs.
+        ScreenDump.Of(card).ShouldBe($"""
+            title: 🇺🇸 Metallica
+            description: Group · United States · 1981 -
+            🇺🇸 <b>Metallica</b>
+            Group · United States · 1981 -
+            ---
+            🎸 Open in ConcertBuddy → https://t.me/test_bot?start=a_{Mbid}
+            preview: none
+            """.ReplaceLineEndings("\n"));
+        A.CallTo(_music).MustNotHaveHappened();
+    }
+
+    [Fact]
+    public void SharedCard_BotDoesNotKnowItsUsername_NoButton()
+    {
+        // Act
+        var card = CreateScreens(topTracks: false, username: null).SharedCard(TestArtist.Metallica());
+
+        // Assert
+        card.Keyboard.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task SharedFullCardAsync_WithWikipedia_ShortBiographyAndTheArticleAsPreview()
+    {
+        // Arrange
+        var wikipedia = new TestArtist
+        {
+            Service = MusicServiceType.Wikipedia,
+            BiographyValue = $"Metallica {new string('a', 700)}",
+            ExternalUrlValue = ArticleUrl,
+        };
+        Returns(new MusicArtist(new List<MusicSearcher.Model.Abstract.MusicArtistBase> { TestArtist.Metallica(), wikipedia }));
+
+        // Act
+        var card = await CreateScreens(topTracks: true).SharedFullCardAsync(Mbid);
+
+        // Assert: the same short biography as on the card in the bot, and no buttons of the bot's screens.
+        ScreenDump.Of(card!).ShouldBe($"""
+            title: 🇺🇸 Metallica
+            description: Group · United States · 1981 -
+            🇺🇸 <b>Metallica</b>
+            Group · United States · 1981 -
+            <blockquote expandable>Metallica {new string('a', ArtistScreens.MaxBiographyLength - 10)}…</blockquote>
+            ---
+            🎸 Open in ConcertBuddy → https://t.me/test_bot?start=a_{Mbid}
+            preview: https://en.wikipedia.org/wiki/Metallica
+            """.ReplaceLineEndings("\n"));
+    }
+
+    [Fact]
+    public async Task SharedFullCardAsync_NoWikipedia_NullAsNothingToAdd()
+    {
+        // Arrange
+        Returns(new MusicArtist(TestArtist.Metallica()));
+
+        // Act
+        var card = await CreateScreens(topTracks: true).SharedFullCardAsync(Mbid);
+
+        // Assert
+        card.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task SharedFullCardAsync_ArtistGone_Null()
+    {
+        // Arrange
+        Returns(new MusicArtist());
+
+        // Act
+        var card = await CreateScreens(topTracks: true).SharedFullCardAsync(Mbid);
+
+        // Assert
+        card.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task SharedFullCardAsync_MusicBrainzAndWikipediaDown_Throws()
+    {
+        // Arrange
+        A.CallTo(() => _music.SearchArtistByMBID(Mbid)).ThrowsAsync(new MusicServiceUnavailableException("MusicBrainz", new TimeoutException()));
+
+        // Act, Assert
+        await Should.ThrowAsync<MusicServiceUnavailableException>(() => CreateScreens(topTracks: true).SharedFullCardAsync(Mbid));
+    }
+
+    [Theory]
+    [InlineData(Mbid, true)]
+    [InlineData("65F4F0C5-EF9E-490C-AEE3-909E7AE6B2AB", true)]
+    [InlineData("65f4f0c5ef9e490caee3909e7ae6b2ab", false)]
+    [InlineData("{65f4f0c5-ef9e-490c-aee3-909e7ae6b2ab}", false)]
+    [InlineData("metallica", false)]
+    [InlineData("", false)]
+    public void IsMbid_OnlyTheDashedForm(string text, bool expected)
+    {
+        ArtistScreens.IsMbid(text).ShouldBe(expected);
+    }
+
     private void Returns(MusicArtist artist)
     {
         A.CallTo(() => _music.SearchArtistByMBID(Mbid)).Returns(artist);
     }
 
-    private ArtistScreens CreateScreens(bool topTracks)
+    private ArtistScreens CreateScreens(bool topTracks, string? username = "test_bot")
     {
         var configuration = topTracks ? new Configuration { ListenBrainzToken = "token" } : new Configuration();
-        return new ArtistScreens(_music, _codec, Options.Create(configuration));
+        return new ArtistScreens(_music, _codec, Options.Create(configuration), new BotIdentity { Username = username });
     }
 }

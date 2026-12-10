@@ -1,5 +1,6 @@
 using ConcertBuddy.ConsoleApp.TelegramBot.Callback;
 using ConcertBuddy.ConsoleApp.TelegramBot.Command.Abstract;
+using ConcertBuddy.ConsoleApp.TelegramBot.Handler;
 using ConcertBuddy.ConsoleApp.TelegramBot.Screens;
 using FakeItEasy;
 using Microsoft.Extensions.Options;
@@ -20,7 +21,7 @@ public class SearchScreensTest
 
     public SearchScreensTest()
     {
-        _screens = new SearchScreens(_music, _codec, new ArtistScreens(_music, _codec, Options.Create(new Configuration())));
+        _screens = new SearchScreens(_music, _codec, new ArtistScreens(_music, _codec, Options.Create(new Configuration()), new BotIdentity()));
     }
 
     [Fact]

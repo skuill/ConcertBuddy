@@ -59,6 +59,8 @@ docker logs -f concertbuddy-check
 
 Stop any other run of the dev bot first (one token, one poller), and remove the container and the image afterwards.
 
+Inline mode is checked in any chat with `@<dev bot username> metallica`. It needs inline mode on for the dev bot in BotFather, and inline feedback (`/setinlinefeedback`) for the sent card to get the Wikipedia lead and photo; without feedback the card stays light.
+
 ## Rules for new tests
 
 - Assert whole objects and verify the calls to external clients.

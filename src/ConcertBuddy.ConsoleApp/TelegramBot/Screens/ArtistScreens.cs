@@ -1,8 +1,10 @@
 using ConcertBuddy.ConsoleApp.TelegramBot.Callback;
 using ConcertBuddy.ConsoleApp.TelegramBot.Command.Abstract;
+using ConcertBuddy.ConsoleApp.TelegramBot.Handler;
 using Microsoft.Extensions.Options;
 using MusicSearcher;
 using MusicSearcher.Model;
+using MusicSearcher.Model.Abstract;
 using MusicSearcher.MusicService;
 using System.Globalization;
 using System.Text;
@@ -20,15 +22,31 @@ public sealed class ArtistScreens
     /// </summary>
     public const int MaxBiographyLength = 600;
 
+    /// <summary>
+    /// The start parameter of a link to an artist (<c>t.me/&lt;bot&gt;?start=a_&lt;mbid&gt;</c>) and the id prefix of the
+    /// artists of the inline search (#14).
+    /// </summary>
+    public const string SharePrefix = "a_";
+
     private readonly IMusicSearcherClient _musicSearcher;
     private readonly CallbackCodec _codec;
     private readonly Configuration _configuration;
+    private readonly BotIdentity _botIdentity;
 
-    public ArtistScreens(IMusicSearcherClient musicSearcher, CallbackCodec codec, IOptions<Configuration> configuration)
+    public ArtistScreens(IMusicSearcherClient musicSearcher, CallbackCodec codec, IOptions<Configuration> configuration, BotIdentity botIdentity)
     {
         _musicSearcher = musicSearcher;
         _codec = codec;
         _configuration = configuration.Value;
+        _botIdentity = botIdentity;
+    }
+
+    /// <summary>
+    /// A MusicBrainz id as MusicBrainz writes it; a start parameter or a result id from outside is checked with it.
+    /// </summary>
+    public static bool IsMbid(string text)
+    {
+        return Guid.TryParseExact(text, "D", out _);
     }
 
     /// <summary>
@@ -57,14 +75,76 @@ public sealed class ArtistScreens
         return new ScreenResult(Card(artist, mbid, searchOffset, searchText, confidentMatch), CommandResult.Found);
     }
 
-    private Screen Card(MusicArtist artist, string mbid, int searchOffset, string searchText, bool confidentMatch)
+    /// <summary>
+    /// An artist of the inline search (#14), from the search data alone, so a query costs one search however many
+    /// artists it finds. The Open in ConcertBuddy button also makes Telegram report the sent message, which
+    /// <see cref="SharedFullCardAsync"/> then fills in.
+    /// </summary>
+    public SharedArtistCard SharedCard(MusicArtistBase artist)
+    {
+        var mbid = artist.MBID ?? string.Empty;
+        return new SharedArtistCard(
+            $"{ScreenText.Flag(artist.Country)} {artist.Name}".Trim(),
+            ScreenText.Describe(artist),
+            Head(artist),
+            PreviewUrl: null,
+            OpenKeyboard(mbid));
+    }
+
+    /// <summary>
+    /// The card that replaces <see cref="SharedCard"/> once the artist was sent (#14): the short Wikipedia lead and
+    /// the article as the preview with the photo. Null when the artist is gone or has nothing beyond the light card,
+    /// so the sent message is edited only to add something.
+    /// </summary>
+    /// <exception cref="MusicServiceUnavailableException">MusicBrainz and Wikipedia did not answer.</exception>
+    public async Task<SharedArtistCard?> SharedFullCardAsync(string mbid)
+    {
+        var artist = (MusicArtist)await _musicSearcher.SearchArtistByMBID(mbid);
+        var biography = ShortBiography(artist);
+        var previewUrl = artist[MusicServiceType.Wikipedia]?.ExternalUrl?.ToString();
+        if (string.IsNullOrEmpty(artist.Name) || (biography.Length == 0 && previewUrl == null))
+        {
+            return null;
+        }
+
+        return new SharedArtistCard(
+            $"{ScreenText.Flag(artist.Country)} {artist.Name}".Trim(),
+            ScreenText.Describe(artist),
+            Head(artist) + biography,
+            previewUrl,
+            OpenKeyboard(mbid));
+    }
+
+    private InlineKeyboardMarkup? OpenKeyboard(string mbid)
+    {
+        var link = _botIdentity.StartLink(SharePrefix + mbid);
+        return link == null ? null : new InlineKeyboardMarkup(new[] { new[] { InlineKeyboardButton.WithUrl("🎸 Open in ConcertBuddy", link) } });
+    }
+
+    /// <summary>
+    /// The flag, the name and what the artist is: the top of every card.
+    /// </summary>
+    private static string Head(MusicArtistBase artist)
     {
         var html = $"{ScreenText.Flag(artist.Country)} <b>{ScreenText.Html(artist.Name)}</b>";
         var description = ScreenText.Describe(artist);
-        if (description.Length > 0)
-        {
-            html += $"\n{ScreenText.Html(description)}";
-        }
+        return description.Length > 0 ? $"{html}\n{ScreenText.Html(description)}" : html;
+    }
+
+    /// <summary>
+    /// The start of the biography in an expandable quote on a new line, or nothing.
+    /// </summary>
+    private static string ShortBiography(MusicArtist artist)
+    {
+        var biography = artist.Biography?.Trim() ?? string.Empty;
+        return biography.Length > 0
+            ? $"\n<blockquote expandable>{ScreenText.Html(ScreenText.Shorten(biography, MaxBiographyLength))}</blockquote>"
+            : string.Empty;
+    }
+
+    private Screen Card(MusicArtist artist, string mbid, int searchOffset, string searchText, bool confidentMatch)
+    {
+        var html = Head(artist);
 
         // MusicBrainz did not answer and the card came from Wikipedia (#91, #100).
         if (!artist.IsMusicArtistExist(MusicServiceType.MusicBrainz))
@@ -72,11 +152,8 @@ public sealed class ArtistScreens
             html += $"\n<i>{SearchScreens.WikipediaNote}</i>";
         }
 
+        html += ShortBiography(artist);
         var biography = artist.Biography?.Trim() ?? string.Empty;
-        if (biography.Length > 0)
-        {
-            html += $"\n<blockquote expandable>{ScreenText.Html(ScreenText.Shorten(biography, MaxBiographyLength))}</blockquote>";
-        }
 
         var setlists = InlineKeyboardButton.WithCallbackData("📝 Setlists", _codec.Encode(CallbackActions.Setlists, mbid, "1"));
         setlists.Style = KeyboardButtonStyle.Primary;

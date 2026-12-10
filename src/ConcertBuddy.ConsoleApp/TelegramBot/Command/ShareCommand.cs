@@ -9,7 +9,7 @@ namespace ConcertBuddy.ConsoleApp.TelegramBot.Command;
 
 /// <summary>
 /// Inline mode: "Send to a chat" under a setlist types <c>@bot s_&lt;setlist id&gt;</c> in the chosen chat, and the
-/// answer is the setlist card to send there. Any other inline query gets no results for now (#14).
+/// answer is the setlist card to send there. Any other inline query is a search by name (<see cref="InlineSearchCommand"/>, #14).
 /// </summary>
 public class ShareCommand : AbstractCommand<bool, InlineQuery>
 {

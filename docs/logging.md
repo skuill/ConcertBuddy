@@ -18,6 +18,8 @@ Handled update: Message /search in Private chat from user 3f9a1c0b7d2e4a51: Foun
 
 It holds the update type, the command (`/start`, `/help`, `/about`, `/search`, `unknown` for any other command, the screen of a button), the chat type, a pseudonymous user key, the result (`Found`, `NotFound`, `Error`, `Unavailable` when a music service did not answer, `Outdated` for a button the bot does not know, `Superseded` when a newer tap on the same message ended first and this screen was dropped) and the duration.
 
+Inline mode (#14): `InlineQuery /search` is the search by name typed after `@bot` (`NotFound` also for fewer than 2 letters), `InlineQuery /share` the Send to a chat of a setlist. `ChosenInlineResult /artist` is a sent artist card being filled in (`NotFound` when there was nothing to add, `Unavailable` when the artist did not load and the light card stayed), `ChosenInlineResult none` another sent result, such as a setlist. A chosen result has no chat: `in no chat`. `Message /artist` is the Open in ConcertBuddy link of an artist card.
+
 - What the user typed is not in this line. Search texts, artist names and song names are written at the `Debug` level only.
 - The Telegram user id is never logged. The user key is the start of HMAC-SHA256 of the id with the secret `Configuration:UserKeySecret`: the same user always gets the same key, and without the secret the key cannot be traced back to the id. Without the secret the line shows `-`.
 - Changing the secret gives every user a new key, so counting starts anew.
