@@ -156,7 +156,7 @@ public class TrackScreensTest
         // Assert
         result.Result.ShouldBe(CommandResult.Found);
         ScreenDump.Of(result.Screen).ShouldBe($"""
-            📻 <b>Top tracks</b> on Last.fm, tap one to listen:
+            📻 <b>Top tracks</b> on ListenBrainz, tap one to listen:
             ---
             1. Enter Sandman → p|{Mbid}|Enter Sandman
             2. One → p|{Mbid}|One
@@ -177,25 +177,32 @@ public class TrackScreensTest
         // Assert
         result.Result.ShouldBe(CommandResult.NotFound);
         ScreenDump.Of(result.Screen).ShouldBe($"""
-            📻 No top tracks of this artist on Last.fm yet.
+            📻 No top tracks of this artist on ListenBrainz yet.
             ---
             ⬅️ Artist → a|{Mbid}|0|
             preview: none
             """.ReplaceLineEndings("\n"));
     }
 
-    [Fact]
-    public async Task TopTracksAsync_MusicBrainzDown_TryAgain()
+    [Theory]
+    [InlineData("MusicBrainz")]
+    [InlineData("ListenBrainz")]
+    public async Task TopTracksAsync_ServiceDown_TryAgainNotNoTracks(string service)
     {
-        // Arrange
-        A.CallTo(() => _music.SearchTopTracks(Mbid)).ThrowsAsync(new MusicServiceUnavailableException("MusicBrainz", new TimeoutException()));
+        // Arrange: MusicBrainz for the artist, ListenBrainz for the tracks (#100).
+        A.CallTo(() => _music.SearchTopTracks(Mbid)).ThrowsAsync(new MusicServiceUnavailableException(service, new TimeoutException()));
 
         // Act
         var result = await _screens.TopTracksAsync(Mbid);
 
         // Assert
         result.Result.ShouldBe(CommandResult.Unavailable);
-        result.Screen.Keyboard.InlineKeyboard.First().First().CallbackData.ShouldBe($"o|{Mbid}");
+        ScreenDump.Of(result.Screen).ShouldBe($"""
+            ⚠️ {service} is busy or down right now. It is not your query: try again in a minute.
+            ---
+            🔄 Try again → o|{Mbid} [Primary] | ❌ → /delete
+            preview: none
+            """.ReplaceLineEndings("\n"));
     }
 
     [Fact]

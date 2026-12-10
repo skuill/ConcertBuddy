@@ -94,20 +94,20 @@ public class MusicSearcherClient : IMusicSearcherClient
             return new List<MusicArtist>();
         }
 
-        // In turn (#91): MusicBrainz, then Last.fm, then MusicBrainz once more. No state between the searches: every
-        // search starts with MusicBrainz, which has the country, type and years that Last.fm does not have.
+        // In turn (#91): MusicBrainz, then Wikidata (#100), then MusicBrainz once more. No state between the searches:
+        // every search starts with MusicBrainz, which has the country, type and years that Wikidata does not give here.
         try
         {
             return await SearchMusicBrainzArtistsAsync(name, scoreType, limit, offset);
         }
         catch (Exception ex)
         {
-            // Warning, not Error: the user gets the artists of Last.fm or "Try again", the bot itself is fine.
+            // Warning, not Error: the user gets the artists of Wikidata or "Try again", the bot itself is fine.
             _logger?.LogWarning(ex, "MusicBrainz did not answer the artist search [{Name}]", name);
-            var lastFmArtists = await SearchLastFmArtistsAsync(name, limit, offset);
-            if (lastFmArtists != null)
+            var wikidataArtists = await SearchWikidataArtistsAsync(name, limit, offset);
+            if (wikidataArtists != null)
             {
-                return lastFmArtists;
+                return wikidataArtists;
             }
         }
 
@@ -146,60 +146,61 @@ public class MusicSearcherClient : IMusicSearcherClient
     }
 
     /// <summary>
-    /// The search when MusicBrainz does not answer (#91): Last.fm artists with an MBID, because the card, the setlists and
-    /// the buttons go by MBID. Null when there is no Last.fm, it fails too or has no such artist: then MusicBrainz is busy
-    /// for the user, not "nothing found".
+    /// The search when MusicBrainz does not answer (#91): Wikidata artists with an MBID (#100), because the card, the
+    /// setlists and the buttons go by MBID. Null when there is no Wikipedia client, it fails too or has no such artist:
+    /// then MusicBrainz is busy for the user, not "nothing found".
     /// </summary>
-    private async Task<IReadOnlyList<MusicArtistBase>?> SearchLastFmArtistsAsync(string name, int limit, int offset)
+    private async Task<IReadOnlyList<MusicArtistBase>?> SearchWikidataArtistsAsync(string name, int limit, int offset)
     {
-        var lastFm = _musicServiceClients.FirstOrDefault(x => x.MusicServiceType == MusicServiceType.LastFm);
-        if (lastFm == null)
+        var wikipedia = _musicServiceClients.FirstOrDefault(x => x.MusicServiceType == MusicServiceType.Wikipedia);
+        if (wikipedia == null)
         {
             return null;
         }
 
         try
         {
-            var artists = (await lastFm.SearchArtistsByName(name, limit, offset))
+            var artists = (await wikipedia.SearchArtistsByName(name, limit, offset))
                 .Where(x => !string.IsNullOrWhiteSpace(x.MBID))
                 .Select(x => new MusicArtist(x))
                 .ToList<MusicArtistBase>();
             // Only the count: the search text is written at the Debug level only.
-            _logger?.LogInformation("MusicBrainz is busy: {Count} artists of the search from Last.fm", artists.Count);
+            _logger?.LogInformation("MusicBrainz is busy: {Count} artists of the search from Wikidata", artists.Count);
             return artists.Count > 0 ? artists : null;
         }
         catch (Exception ex)
         {
-            _logger?.LogWarning(ex, "Last.fm did not answer the artist search either");
+            _logger?.LogWarning(ex, "Wikidata did not answer the artist search either");
             return null;
         }
     }
 
     /// <summary>
-    /// The card when MusicBrainz does not answer (#91): what Last.fm knows by the MBID (name, photo, biography, link), without
-    /// the type, area and years of MusicBrainz. Null when there is no Last.fm, it fails too or does not know the MBID.
+    /// The card when MusicBrainz does not answer (#91): what Wikipedia knows by the MBID (name, description, biography,
+    /// link), without the type, area and years of MusicBrainz (#100). Null when there is no Wikipedia client, it fails
+    /// too or does not know the MBID.
     /// </summary>
-    private async Task<MusicArtistBase?> GetLastFmArtistAsync(string artistMBID)
+    private async Task<MusicArtistBase?> GetWikipediaArtistAsync(string artistMBID)
     {
-        var lastFm = _musicServiceClients.FirstOrDefault(x => x.MusicServiceType == MusicServiceType.LastFm);
-        if (lastFm == null)
+        var wikipedia = _musicServiceClients.FirstOrDefault(x => x.MusicServiceType == MusicServiceType.Wikipedia);
+        if (wikipedia == null)
         {
             return null;
         }
 
         try
         {
-            var artist = await lastFm.GetArtistByMBID(artistMBID);
-            if (string.IsNullOrWhiteSpace(artist.Name))
+            var artist = await wikipedia.GetArtistByMBID(artistMBID);
+            if (string.IsNullOrWhiteSpace(artist?.Name))
             {
                 return null;
             }
-            _logger?.LogInformation("MusicBrainz is busy: the artist [{ArtistMBID}] from Last.fm", artistMBID);
+            _logger?.LogInformation("MusicBrainz is busy: the artist [{ArtistMBID}] from Wikipedia", artistMBID);
             return new MusicArtist(artist);
         }
         catch (Exception ex)
         {
-            _logger?.LogWarning(ex, "Last.fm did not answer the artist [{ArtistMBID}] either", artistMBID);
+            _logger?.LogWarning(ex, "Wikipedia did not answer the artist [{ArtistMBID}] either", artistMBID);
             return null;
         }
     }
@@ -211,7 +212,7 @@ public class MusicSearcherClient : IMusicSearcherClient
             return cached!;
         }
 
-        // In turn (#91): MusicBrainz, then Last.fm, then MusicBrainz once more.
+        // In turn (#91): MusicBrainz, then Wikipedia (#100), then MusicBrainz once more.
         Artist? musicBrainzArtist;
         try
         {
@@ -221,10 +222,10 @@ public class MusicSearcherClient : IMusicSearcherClient
         {
             _logger?.LogWarning(ex, "MusicBrainz did not answer the artist [{ArtistMBID}]", artistMBID);
             // Not cached: the next tap gets the full card again once MusicBrainz answers.
-            var lastFmArtist = await GetLastFmArtistAsync(artistMBID);
-            if (lastFmArtist != null)
+            var wikipediaArtist = await GetWikipediaArtistAsync(artistMBID);
+            if (wikipediaArtist != null)
             {
-                return lastFmArtist;
+                return wikipediaArtist;
             }
 
             try
@@ -316,7 +317,8 @@ public class MusicSearcherClient : IMusicSearcherClient
             _logger?.LogWarning(ex, "Can't get artist by [{SearchType}] from music service [{Client}]. Artist name: [{ArtistName}], mbid: [{ArtistMBID}]", searchType, client.GetType().Name, artistName, artistMBID);
             return (false, null);
         }
-        return (true, result);
+        // Null: the service does not know the artist, nothing to add and nothing to log.
+        return (result != null, result);
     }
 
     public async Task<MusicTrackBase> SearchTrack(string artistName, string trackName)
@@ -377,27 +379,34 @@ public class MusicSearcherClient : IMusicSearcherClient
     /// <inheritdoc />
     public async Task<IEnumerable<MusicTrackBase>> SearchTopTracks(string artistMBID)
     {
-        List<MusicTrackBase> result = new List<MusicTrackBase>();
-
         var artist = await SearchArtistByMBID(artistMBID);
 
+        (MusicServiceType Service, Exception Error)? failure = null;
         foreach (var musicServiceClient in _musicServiceClients)
         {
             try
             {
-                result = await musicServiceClient.SearchTopTracks(artist);
-                if (result != null && result.Any())
-                    return result;
+                var tracks = await musicServiceClient.SearchTopTracks(artist);
+                if (tracks != null && tracks.Any())
+                    return tracks;
             }
             catch (NotImplementedException)
             {
             }
             catch (Exception ex)
             {
-                _logger?.LogError(ex, "Can't get top tracks from music service [{Client}]", musicServiceClient.GetType().Name);
+                // Warning, not Error: the user gets "Try again", the bot itself is fine.
+                _logger?.LogWarning(ex, "{Service} did not answer the top tracks of [{ArtistMBID}]", musicServiceClient.MusicServiceType, artistMBID);
+                failure ??= (musicServiceClient.MusicServiceType, ex);
             }
         }
-        return result!;
+
+        // No tracks because a service failed is not "the artist has none" (#100).
+        if (failure is { } failed)
+        {
+            throw new MusicServiceUnavailableException(failed.Service.ToString(), failed.Error);
+        }
+        return new List<MusicTrackBase>();
     }
 
     /// <inheritdoc />

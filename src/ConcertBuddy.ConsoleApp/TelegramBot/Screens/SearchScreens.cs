@@ -27,9 +27,14 @@ public sealed class SearchScreens
     public static readonly IReadOnlyList<string> Examples = new[] { "Metallica", "Linkin Park", "Foo Fighters", "Ed Sheeran" };
 
     /// <summary>
-    /// Under a list or a card that came from Last.fm, so the missing country, type and years do not look like a bug.
+    /// Under a list that came from Wikidata (#100), so the missing country, type and years do not look like a bug.
     /// </summary>
-    public const string LastFmNote = "MusicBrainz is busy, so this comes from Last.fm.";
+    public const string WikidataNote = "MusicBrainz is busy, so this comes from Wikidata.";
+
+    /// <summary>
+    /// Under a card that came from Wikipedia (#100), for the same reason.
+    /// </summary>
+    public const string WikipediaNote = "MusicBrainz is busy, so this comes from Wikipedia.";
 
     private readonly IMusicSearcherClient _musicSearcher;
     private readonly CallbackCodec _codec;
@@ -143,10 +148,10 @@ public sealed class SearchScreens
 
         var page = offset == 0 ? string.Empty : $" (page {(offset / PageSize) + 1})";
         var html = title ?? $"Choose the artist for <b>{ScreenText.Html(text)}</b>{page}:";
-        // MusicBrainz did not answer and the list came from Last.fm (#91): without country, type and years.
+        // MusicBrainz did not answer and the list came from Wikidata (#91, #100): without country, type and years.
         if (!artists[0].IsMusicArtistExist(MusicServiceType.MusicBrainz))
         {
-            html += $"\n<i>{LastFmNote}</i>";
+            html += $"\n<i>{WikidataNote}</i>";
         }
         return new Screen(html, new InlineKeyboardMarkup(rows));
     }

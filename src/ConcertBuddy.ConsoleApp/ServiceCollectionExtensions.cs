@@ -10,8 +10,9 @@ using Microsoft.Extensions.Options;
 using MusicSearcher;
 using MusicSearcher.Http;
 using MusicSearcher.MusicService.Abstract;
-using MusicSearcher.MusicService.LastFm;
+using MusicSearcher.MusicService.ListenBrainz;
 using MusicSearcher.MusicService.SetlistFm;
+using MusicSearcher.MusicService.Wikipedia;
 using MusicSearcher.MusicService.Yandex;
 using Serilog;
 using Serilog.Extensions.Logging;
@@ -85,9 +86,17 @@ public static class ServiceCollectionExtensions
             services.AddScoped<IMusicServiceClient>(s => new YandexServiceClient(settings.YandexToken!));
         }
 
-        if (settings.IsLastFmAvailable())
+        // No key: the biography, the article link and the search when MusicBrainz is busy (#100).
+        services.AddScoped<IMusicServiceClient>(s => new WikipediaServiceClient(
+            new WikimediaApi(s.GetRequiredService<IHttpClientFactory>().CreateClient(MusicServiceHttpClients.WikimediaClientName)),
+            s.GetRequiredService<TimeProvider>()));
+
+        if (settings.IsListenBrainzAvailable())
         {
-            services.AddScoped<IMusicServiceClient>(s => new LastFmServiceClient(settings.LastFmApiKey!, settings.LastFmApiSecret!));
+            services.AddScoped<IMusicServiceClient>(s => new ListenBrainzServiceClient(
+                s.GetRequiredService<IHttpClientFactory>().CreateClient(MusicServiceHttpClients.ListenBrainzClientName),
+                settings.ListenBrainzToken!,
+                s.GetRequiredService<TimeProvider>()));
         }
 
         services.AddHostedService<BotPollingService>();

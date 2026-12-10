@@ -59,6 +59,7 @@ public class InfoScreensTest
         // Assert
         screen.Html.ShouldStartWith($"ℹ️ <b>ConcertBuddy</b> {InfoScreens.Version}\n\n");
         screen.Html.ShouldContain("<a href=\"https://www.setlist.fm\">setlist.fm</a>");
+        screen.Html.ShouldContain("<a href=\"https://www.wikipedia.org\">Wikipedia</a>, <a href=\"https://www.wikidata.org\">Wikidata</a>, <a href=\"https://listenbrainz.org\">ListenBrainz</a>");
         screen.Html.ShouldContain("<a href=\"https://github.com/skuill/ConcertBuddy\">github.com/skuill/ConcertBuddy</a>");
         screen.Keyboard.InlineKeyboard.Select(row => string.Join(" | ", row.Select(button => $"{button.Text} → {button.Url ?? button.CallbackData}")))
             .ShouldBe(new[]

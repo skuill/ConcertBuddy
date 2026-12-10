@@ -47,7 +47,7 @@ public static class CallbackActions
     public const string SharedSetlist = "k";
 
     /// <summary>
-    /// Top tracks of an artist on Last.fm: mbid.
+    /// Top tracks of an artist on ListenBrainz: mbid.
     /// </summary>
     public const string TopTracks = "o";
 

@@ -92,13 +92,13 @@ public sealed class TrackScreens
         var named = tracks.Where(track => !string.IsNullOrWhiteSpace(track.TrackName)).ToList();
         if (named.Count == 0)
         {
-            return new ScreenResult(new Screen("📻 No top tracks of this artist on Last.fm yet.", new InlineKeyboardMarkup(new[] { back })), CommandResult.NotFound);
+            return new ScreenResult(new Screen("📻 No top tracks of this artist on ListenBrainz yet.", new InlineKeyboardMarkup(new[] { back })), CommandResult.NotFound);
         }
 
         var rows = named
             .Select((track, index) => new[] { InlineKeyboardButton.WithCallbackData($"{index + 1}. {track.TrackName}", PlayData(mbid, track.TrackName!)) })
             .Append(back);
-        return new ScreenResult(new Screen("📻 <b>Top tracks</b> on Last.fm, tap one to listen:", new InlineKeyboardMarkup(rows)), CommandResult.Found);
+        return new ScreenResult(new Screen("📻 <b>Top tracks</b> on ListenBrainz, tap one to listen:", new InlineKeyboardMarkup(rows)), CommandResult.Found);
     }
 
     public string PlayData(string mbid, string song)

@@ -111,7 +111,7 @@ public class SetlistScenarioTest : BotHostTestBase
     public async Task Biography_FromTheCard_RichInTheSameMessage()
     {
         // Arrange
-        A.CallTo(() => _music.SearchArtistByMBID(Mbid)).Returns(new MusicArtist(new TestArtist { NameValue = "Metallica", FullBiographyValue = "Formed in 1981." }));
+        A.CallTo(() => _music.SearchArtistByMBID(Mbid)).Returns(new MusicArtist(new TestArtist { NameValue = "Metallica", BiographyValue = "Formed in 1981." }));
         var telegram = new FakeTelegram(CreateCallbackUpdate(1, $"b|{Mbid}"));
 
         // Act

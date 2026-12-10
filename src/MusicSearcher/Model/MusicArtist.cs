@@ -34,11 +34,9 @@ public class MusicArtist : MusicArtistBase, IEnumerable<MusicArtistBase>
 
     public override int? Score => GetFirstNonDefaultValue(x => x.Score);
 
-    public override Uri? ImageUri => GetFirstNonDefaultValue(x => x.ImageUri);
-
     public override string? Biography => GetFirstNonDefaultValue(x => x.Biography);
 
-    public override string? FullBiography => GetFirstNonDefaultValue(x => x.FullBiography);
+    public override string? Description => GetFirstNonDefaultValue(x => x.Description);
 
     public override string? Area => GetFirstNonDefaultValue(x => x.Area);
 
@@ -49,8 +47,6 @@ public class MusicArtist : MusicArtistBase, IEnumerable<MusicArtistBase>
     public override string? Country => GetFirstNonDefaultValue(x => x.Country);
 
     public override Uri? ExternalUrl => GetFirstNonDefaultValue(x => x.ExternalUrl);
-
-    public override long? Listeners => GetFirstNonDefaultValue(x => x.Listeners);
 
     private T? GetFirstNonDefaultValue<T>(Func<MusicArtistBase, T> selector)
     {

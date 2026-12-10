@@ -13,6 +13,8 @@ public static class MusicServiceHttpClients
 {
     public const string MusicBrainzClientName = "MusicBrainz";
     public const string SetlistFmClientName = "SetlistFm";
+    public const string WikimediaClientName = "Wikimedia";
+    public const string ListenBrainzClientName = "ListenBrainz";
 
     private const string ProjectUrl = "https://github.com/skuill/ConcertBuddy";
 
@@ -38,6 +40,19 @@ public static class MusicServiceHttpClients
             .RemoveAllLoggers()
             .AddHttpMessageHandler(() => new EnsureSuccessHandler())
             .AddResilienceHandler(SetlistFmClientName, builder => ConfigureResilience(builder, options.SetlistFm, options.SetlistFmRateLimiter));
+
+        // Wikidata and Wikipedia refuse a request without a User-Agent that names the client and a contact (#100).
+        var wikimedia = services.AddHttpClient(WikimediaClientName, client => client.DefaultRequestHeaders.UserAgent.ParseAdd(GetUserAgent()))
+            .RemoveAllLoggers()
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AutomaticDecompression = DecompressionMethods.All });
+        wikimedia.AddResilienceHandler(WikimediaClientName, builder => ConfigureResilience(builder, options.Wikimedia, options.WikimediaRateLimiter));
+        // After the retries, so inside them: a "too busy" answer is retried like a 503.
+        wikimedia.AddHttpMessageHandler(() => new WikimediaBusyHandler());
+
+        services.AddHttpClient(ListenBrainzClientName, client => client.DefaultRequestHeaders.UserAgent.ParseAdd(GetUserAgent()))
+            .RemoveAllLoggers()
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AutomaticDecompression = DecompressionMethods.All })
+            .AddResilienceHandler(ListenBrainzClientName, builder => ConfigureResilience(builder, options.ListenBrainz, options.ListenBrainzRateLimiter));
 
         services.AddScoped(provider => new MusicBrainzClient(
             provider.GetRequiredService<IHttpClientFactory>().CreateClient(MusicBrainzClientName)));

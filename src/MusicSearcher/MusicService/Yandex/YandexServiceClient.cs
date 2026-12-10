@@ -24,7 +24,7 @@ public class YandexServiceClient : IMusicServiceClient
         _yandexClient.Authorize(token);
     }
 
-    public Task<MusicArtistBase> GetArtistByMBID(string mbid)
+    public Task<MusicArtistBase?> GetArtistByMBID(string mbid)
     {
         throw new NotImplementedException();
     }

@@ -1,6 +1,6 @@
 using Hqub.MusicBrainz.Cache;
 using Microsoft.Extensions.Caching.Memory;
-using Microsoft.Extensions.Internal;
+using MusicSearcher.Caching;
 
 namespace MusicSearcher.MusicBrainz;
 
@@ -20,7 +20,7 @@ internal sealed class MemoryRequestCache : IRequestCache, IDisposable
 
     public MemoryRequestCache(TimeProvider timeProvider, long sizeLimitBytes = DefaultSizeLimitBytes, TimeSpan? lifetime = null)
     {
-        _cache = new MemoryCache(new MemoryCacheOptions { SizeLimit = sizeLimitBytes, Clock = new Clock(timeProvider) });
+        _cache = new MemoryCache(new MemoryCacheOptions { SizeLimit = sizeLimitBytes, Clock = new TimeProviderClock(timeProvider) });
         _lifetime = lifetime ?? DefaultLifetime;
     }
 
@@ -55,17 +55,5 @@ internal sealed class MemoryRequestCache : IRequestCache, IDisposable
     public void Dispose()
     {
         _cache.Dispose();
-    }
-
-    private sealed class Clock : ISystemClock
-    {
-        private readonly TimeProvider _timeProvider;
-
-        public Clock(TimeProvider timeProvider)
-        {
-            _timeProvider = timeProvider;
-        }
-
-        public DateTimeOffset UtcNow => _timeProvider.GetUtcNow();
     }
 }

@@ -13,6 +13,7 @@ namespace ConcertBuddy.ConsoleApp.Tests.TelegramBot.Screens;
 public class ArtistScreensTest
 {
     private const string Mbid = TestArtist.MetallicaMbid;
+    private static readonly Uri ArticleUrl = new("https://en.wikipedia.org/wiki/Metallica");
 
     private readonly IMusicSearcherClient _music = A.Fake<IMusicSearcherClient>();
     private readonly CallbackCodec _codec = new();
@@ -21,17 +22,17 @@ public class ArtistScreensTest
     public async Task CardAsync_FromSearch_CardWithPreviewShortBiographyAndResults()
     {
         // Arrange
-        var lastFm = new TestArtist
+        var wikipedia = new TestArtist
         {
-            Service = MusicServiceType.LastFm,
+            Service = MusicServiceType.Wikipedia,
             NameValue = "Metallica",
-            BiographyValue = $"<b>Metallica</b> {new string('a', 700)} <a href=\"https://www.last.fm/music/Metallica\">Read more on Last.fm</a>",
-            ExternalUrlValue = new Uri("https://www.last.fm/music/Metallica"),
+            BiographyValue = $"Metallica {new string('a', 700)}",
+            ExternalUrlValue = ArticleUrl,
         };
-        Returns(new MusicArtist(new List<MusicSearcher.Model.Abstract.MusicArtistBase> { TestArtist.Metallica(), lastFm }));
+        Returns(new MusicArtist(new List<MusicSearcher.Model.Abstract.MusicArtistBase> { TestArtist.Metallica(), wikipedia }));
 
         // Act
-        var result = await CreateScreens(lastFmAvailable: true).CardAsync(Mbid, 5, "metallica");
+        var result = await CreateScreens(topTracks: true).CardAsync(Mbid, 5, "metallica");
 
         // Assert: the biography is one long word here, so it is cut right at the limit.
         result.Result.ShouldBe(CommandResult.Found);
@@ -43,18 +44,45 @@ public class ArtistScreensTest
             📝 Setlists → l|{Mbid}|1 [Primary] | 📅 Upcoming → u|{Mbid}
             📖 Full biography → b|{Mbid} | 📻 Top tracks → o|{Mbid}
             ⬅️ Results → s|5|metallica | ❌ → /delete
-            preview: https://www.last.fm/music/Metallica
+            preview: https://en.wikipedia.org/wiki/Metallica
             """.ReplaceLineEndings("\n"));
     }
 
     [Fact]
-    public async Task CardAsync_NoSearchNoLastFm_OnlyMusicBrainzData()
+    public async Task CardAsync_ShortBiography_WholeOnTheCardWithoutFullBiography()
+    {
+        // Arrange
+        var wikipedia = new TestArtist
+        {
+            Service = MusicServiceType.Wikipedia,
+            BiographyValue = $"{new string('a', ArtistScreens.MaxBiographyLength)}\n",
+            ExternalUrlValue = ArticleUrl,
+        };
+        Returns(new MusicArtist(new List<MusicSearcher.Model.Abstract.MusicArtistBase> { TestArtist.Metallica(), wikipedia }));
+
+        // Act
+        var result = await CreateScreens(topTracks: false).CardAsync(Mbid, 0, "");
+
+        // Assert
+        ScreenDump.Of(result.Screen).ShouldBe($"""
+            🇺🇸 <b>Metallica</b>
+            Group · United States · 1981 -
+            <blockquote expandable>{new string('a', ArtistScreens.MaxBiographyLength)}</blockquote>
+            ---
+            📝 Setlists → l|{Mbid}|1 [Primary] | 📅 Upcoming → u|{Mbid}
+            ❌ → /delete
+            preview: https://en.wikipedia.org/wiki/Metallica
+            """.ReplaceLineEndings("\n"));
+    }
+
+    [Fact]
+    public async Task CardAsync_NoWikipediaNoTopTracks_OnlyMusicBrainzData()
     {
         // Arrange
         Returns(new MusicArtist(TestArtist.Metallica()));
 
         // Act
-        var result = await CreateScreens(lastFmAvailable: false).CardAsync(Mbid, 0, "");
+        var result = await CreateScreens(topTracks: false).CardAsync(Mbid, 0, "");
 
         // Assert
         ScreenDump.Of(result.Screen).ShouldBe($"""
@@ -62,40 +90,41 @@ public class ArtistScreensTest
             Group · United States · 1981 -
             ---
             📝 Setlists → l|{Mbid}|1 [Primary] | 📅 Upcoming → u|{Mbid}
-            📖 Full biography → b|{Mbid}
             ❌ → /delete
             preview: none
             """.ReplaceLineEndings("\n"));
     }
 
     [Fact]
-    public async Task CardAsync_MusicBrainzBusyCardFromLastFm_NoteInsteadOfTheDescriptionLine()
+    public async Task CardAsync_MusicBrainzBusyCardFromWikipedia_DescriptionAndNote()
     {
-        // Arrange: MusicSearcherClient gave the card of Last.fm alone (#91).
-        var lastFm = new TestArtist
+        // Arrange: MusicSearcherClient gave the card of Wikipedia alone (#91, #100).
+        var wikipedia = new TestArtist
         {
-            Service = MusicServiceType.LastFm,
+            Service = MusicServiceType.Wikipedia,
             NameValue = "Metallica",
             MbidValue = Mbid,
+            DescriptionValue = "American heavy metal band",
             BiographyValue = "Metallica is an American heavy metal band.",
-            ExternalUrlValue = new Uri("https://www.last.fm/music/Metallica"),
+            ExternalUrlValue = ArticleUrl,
         };
-        Returns(new MusicArtist(lastFm));
+        Returns(new MusicArtist(wikipedia));
 
         // Act
-        var result = await CreateScreens(lastFmAvailable: true).CardAsync(Mbid, 0, "metallica");
+        var result = await CreateScreens(topTracks: true).CardAsync(Mbid, 0, "metallica");
 
         // Assert
         result.Result.ShouldBe(CommandResult.Found);
         ScreenDump.Of(result.Screen).ShouldBe($"""
             🎤 <b>Metallica</b>
-            <i>MusicBrainz is busy, so this comes from Last.fm.</i>
+            American heavy metal band
+            <i>MusicBrainz is busy, so this comes from Wikipedia.</i>
             <blockquote expandable>Metallica is an American heavy metal band.</blockquote>
             ---
             📝 Setlists → l|{Mbid}|1 [Primary] | 📅 Upcoming → u|{Mbid}
-            📖 Full biography → b|{Mbid} | 📻 Top tracks → o|{Mbid}
+            📻 Top tracks → o|{Mbid}
             ⬅️ Results → s|0|metallica | ❌ → /delete
-            preview: https://www.last.fm/music/Metallica
+            preview: https://en.wikipedia.org/wiki/Metallica
             """.ReplaceLineEndings("\n"));
     }
 
@@ -106,7 +135,7 @@ public class ArtistScreensTest
         Returns(new MusicArtist(new TestArtist { NameValue = "<Nobody>", MbidValue = Mbid }));
 
         // Act
-        var result = await CreateScreens(lastFmAvailable: false).CardAsync(Mbid, 0, "");
+        var result = await CreateScreens(topTracks: false).CardAsync(Mbid, 0, "");
 
         // Assert
         result.Screen.Html.ShouldBe("🎤 <b>&lt;Nobody&gt;</b>");
@@ -119,7 +148,7 @@ public class ArtistScreensTest
         Returns(new MusicArtist());
 
         // Act
-        var result = await CreateScreens(lastFmAvailable: false).CardAsync(Mbid, 0, "metallica");
+        var result = await CreateScreens(topTracks: false).CardAsync(Mbid, 0, "metallica");
 
         // Assert
         result.Result.ShouldBe(CommandResult.NotFound);
@@ -138,7 +167,7 @@ public class ArtistScreensTest
         A.CallTo(() => _music.SearchArtistByMBID(Mbid)).ThrowsAsync(new MusicServiceUnavailableException("MusicBrainz", new TimeoutException()));
 
         // Act
-        var result = await CreateScreens(lastFmAvailable: false).CardAsync(Mbid, 5, "metallica");
+        var result = await CreateScreens(topTracks: false).CardAsync(Mbid, 5, "metallica");
 
         // Assert
         result.Result.ShouldBe(CommandResult.Unavailable);
@@ -151,26 +180,25 @@ public class ArtistScreensTest
     }
 
     [Fact]
-    public async Task BiographyAsync_FullBiography_RichParagraphsAndLastFmCredit()
+    public async Task BiographyAsync_Lead_RichParagraphsAndWikipediaCredit()
     {
         // Arrange
-        var lastFm = new TestArtist
+        var wikipedia = new TestArtist
         {
-            Service = MusicServiceType.LastFm,
-            BiographyValue = "Short summary.",
-            FullBiographyValue = "Metallica is a <b>band</b> &amp; more.\n\nFormed in 1981.  \n<a href=\"https://www.last.fm/music/Metallica\">Read more on Last.fm</a>. User-contributed text is available under the Creative Commons By-SA License; additional terms may apply.",
-            ExternalUrlValue = new Uri("https://www.last.fm/music/Metallica"),
+            Service = MusicServiceType.Wikipedia,
+            BiographyValue = "Metallica is a band & more.\n\nFormed in 1981.  \n",
+            ExternalUrlValue = ArticleUrl,
         };
-        Returns(new MusicArtist(new List<MusicSearcher.Model.Abstract.MusicArtistBase> { TestArtist.Metallica(), lastFm }));
+        Returns(new MusicArtist(new List<MusicSearcher.Model.Abstract.MusicArtistBase> { TestArtist.Metallica(), wikipedia }));
 
         // Act
-        var result = await CreateScreens(lastFmAvailable: true).BiographyAsync(Mbid);
+        var result = await CreateScreens(topTracks: true).BiographyAsync(Mbid);
 
         // Assert
         result.Result.ShouldBe(CommandResult.Found);
         result.Screen.IsRich.ShouldBeTrue();
         ScreenDump.Of(result.Screen).ShouldBe($"""
-            <h3>📖 Metallica</h3><p>Metallica is a band &amp; more.</p><p>Formed in 1981.</p><footer>Biography from <a href="https://www.last.fm/music/Metallica">Last.fm</a>, user-contributed text under CC BY-SA</footer>
+            <h3>📖 Metallica</h3><p>Metallica is a band &amp; more.</p><p>Formed in 1981.</p><footer>The start of the <a href="https://en.wikipedia.org/wiki/Metallica">Wikipedia article</a>, text under CC BY-SA 4.0</footer>
             ---
             ⬅️ Artist → a|{Mbid}|0|
             preview: none
@@ -178,13 +206,13 @@ public class ArtistScreensTest
     }
 
     [Fact]
-    public async Task BiographyAsync_OnlySummary_SummaryWithoutCredit()
+    public async Task BiographyAsync_NoArticleLink_TextWithoutCredit()
     {
-        // Arrange: no Last.fm page, the summary comes from another service.
+        // Arrange: the biography without a Wikipedia page comes from another service.
         Returns(new MusicArtist(new TestArtist { NameValue = "Metallica", BiographyValue = "Short summary." }));
 
         // Act
-        var result = await CreateScreens(lastFmAvailable: false).BiographyAsync(Mbid);
+        var result = await CreateScreens(topTracks: false).BiographyAsync(Mbid);
 
         // Assert
         result.Screen.Html.ShouldBe("<h3>📖 Metallica</h3><p>Short summary.</p>");
@@ -197,12 +225,12 @@ public class ArtistScreensTest
         Returns(new MusicArtist(TestArtist.Metallica()));
 
         // Act
-        var result = await CreateScreens(lastFmAvailable: false).BiographyAsync(Mbid);
+        var result = await CreateScreens(topTracks: false).BiographyAsync(Mbid);
 
         // Assert
         result.Result.ShouldBe(CommandResult.NotFound);
         result.Screen.IsRich.ShouldBeFalse();
-        result.Screen.Html.ShouldBe("📖 Last.fm has no biography of <b>Metallica</b> yet.");
+        result.Screen.Html.ShouldBe("📖 Wikipedia has no article about <b>Metallica</b> yet.");
     }
 
     [Fact]
@@ -212,7 +240,7 @@ public class ArtistScreensTest
         A.CallTo(() => _music.SearchArtistByMBID(Mbid)).ThrowsAsync(new MusicServiceUnavailableException("MusicBrainz", new TimeoutException()));
 
         // Act
-        var result = await CreateScreens(lastFmAvailable: false).BiographyAsync(Mbid);
+        var result = await CreateScreens(topTracks: false).BiographyAsync(Mbid);
 
         // Assert
         result.Result.ShouldBe(CommandResult.Unavailable);
@@ -224,9 +252,9 @@ public class ArtistScreensTest
         A.CallTo(() => _music.SearchArtistByMBID(Mbid)).Returns(artist);
     }
 
-    private ArtistScreens CreateScreens(bool lastFmAvailable)
+    private ArtistScreens CreateScreens(bool topTracks)
     {
-        var configuration = lastFmAvailable ? new Configuration { LastFmApiKey = "key", LastFmApiSecret = "secret" } : new Configuration();
+        var configuration = topTracks ? new Configuration { ListenBrainzToken = "token" } : new Configuration();
         return new ArtistScreens(_music, _codec, Options.Create(configuration));
     }
 }

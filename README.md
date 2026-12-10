@@ -41,10 +41,10 @@ Just write the artist/band name to the **[ConcertBuddy](https://t.me/concert_bud
 
 A few of the things you can do with ConcertBuddy:
 * ✅ Search artist / band by name
-  * `MusicBrainz`, `Last.fm` when MusicBrainz is busy
+  * `MusicBrainz`, `Wikidata` when MusicBrainz is busy
   * An exact name opens the artist at once; a name typed in the wrong keyboard layout is understood
-* ✅ Read artist / band biography
-  * `Last.fm`
+* ✅ Read artist / band biography, with the photo
+  * `Wikipedia`
 * ✅ View setlists from recent concerts, as a table with covers, guests and encores
   * `Setlist.fm`
 * ✅ See upcoming concerts added by fans
@@ -52,7 +52,7 @@ A few of the things you can do with ConcertBuddy:
 * ✅ Listen to tracks of a setlist or of the top tracks
   * Directly from: `Yandex`
 * ✅ Top tracks of an artist
-  * `Last.fm`
+  * `ListenBrainz`
 * ✅ Read the lyrics of the tracks, under the player
   * Different lyric providers: `LRCLIB`, `AZLyrics`, `Genius`, `SongLyrics`, `KPopLyrics`, `LyricsFreak`
 * ✅ Share a setlist: send it to any chat or share a link that opens it in the bot
@@ -75,7 +75,6 @@ Project is created with:
 * [Telegram.Bot](https://github.com/TelegramBots/telegram.bot) - the most popular .NET Client for 🤖 Telegram Bot API
 * [LyricsScraperNET](https://github.com/skuill/LyricsScraperNET) - 🎼 a library for .NET that provides an API to search for lyrics of a song from the web
 * [MusicBrainzAPI](https://github.com/avatar29A/MusicBrainz) - Implementation of the MuzicBrainz API v2 
-* [Hqub.Last.fm](https://github.com/avatar29A/Last.fm) - Implementation of the Last.fm API for .NET Standard 2.0 or above
 * [Serilog](https://serilog.net/) - simple .NET logging with fully-structured events
 * [Yandex.Music API](https://github.com/K1llMan/Yandex.Music.Api) - unofficial wrapper for the Yandex.Music API
 * [SetlistNet](https://github.com/MolinRE/SetlistNet) - C# library to interact with setlist.fm API.

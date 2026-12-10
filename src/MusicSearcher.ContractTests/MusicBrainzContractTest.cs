@@ -11,11 +11,6 @@ public class MusicBrainzContractTest
 {
     private readonly MusicSearcherClient _client = new();
 
-    public MusicBrainzContractTest()
-    {
-        ContractTestContext.ClearMusicBrainzCache();
-    }
-
     [Fact]
     public async Task SearchArtistByName_EmptyArtist_IsNull()
     {

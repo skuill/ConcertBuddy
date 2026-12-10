@@ -16,7 +16,7 @@ Template with all settings: `src/ConcertBuddy.ConsoleApp/appsettings.template.js
 |---|---|---|
 | `TelegramToken` | yes | the bot does not start and logs `Configuration:TelegramToken is required.` |
 | `SetlistFmApiKey` | no | setlists are not found |
-| `LastFmApiKey`, `LastFmApiSecret` | no | no biographies, no top tracks and no Top tracks button |
+| `ListenBrainzToken` | no | no Top tracks button; the token of a free ListenBrainz account (sign in with MusicBrainz), on https://listenbrainz.org/settings/ |
 | `YandexToken` | no | tracks are sent without audio |
 | `UserKeySecret` | no | the log has no user key, so users cannot be counted ([logging](logging.md)) |
 

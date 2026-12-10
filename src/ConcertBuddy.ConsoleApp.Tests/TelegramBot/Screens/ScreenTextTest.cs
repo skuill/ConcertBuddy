@@ -18,20 +18,6 @@ public class ScreenTextTest
     }
 
     [Theory]
-    [InlineData(0, "0 listeners")]
-    [InlineData(1, "1 listener")]
-    [InlineData(999, "999 listeners")]
-    [InlineData(1_000, "1K listeners")]
-    [InlineData(849_600, "850K listeners")]
-    [InlineData(1_000_000, "1M listeners")]
-    [InlineData(3_142_000, "3.1M listeners")]
-    [InlineData(12_960_000, "13M listeners")]
-    public void Listeners_Count_ShortForm(long count, string expected)
-    {
-        ScreenText.Listeners(count).ShouldBe(expected);
-    }
-
-    [Theory]
     [InlineData("Short text", 20, "Short text")]
     [InlineData("Exactly ten", 11, "Exactly ten")]
     [InlineData("One two three four", 12, "One two…")]
@@ -59,22 +45,29 @@ public class ScreenTextTest
     }
 
     [Fact]
-    public void Biography_LastFmSummary_PlainTextWithoutTheLink()
+    public void Describe_MusicBrainzPartsAndWikidataDescription_OnlyTheParts()
     {
         // Arrange
-        var summary = "Metallica is a <b>heavy metal</b> band &amp; more. <a href=\"https://www.last.fm/music/Metallica\">Read more on Last.fm</a>";
+        var artist = new TestArtist { NameValue = "Metallica", AreaValue = "United States", DescriptionValue = "American heavy metal band" };
 
         // Act & Assert
-        ScreenText.Biography(summary).ShouldBe("Metallica is a heavy metal band & more.");
+        ScreenText.Describe(artist).ShouldBe("United States");
     }
 
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData("   ")]
-    public void Biography_Nothing_Empty(string? biography)
+    [Fact]
+    public void Describe_OnlyWikidataDescription_TheDescription()
     {
-        ScreenText.Biography(biography).ShouldBeEmpty();
+        // Arrange: MusicBrainz is busy, the artist came from Wikidata (#100).
+        var artist = new TestArtist { NameValue = "Metallica", ActiveYearsValue = " - ", DescriptionValue = " American heavy metal band " };
+
+        // Act & Assert
+        ScreenText.Describe(artist).ShouldBe("American heavy metal band");
+    }
+
+    [Fact]
+    public void Describe_Nothing_Empty()
+    {
+        ScreenText.Describe(new TestArtist { NameValue = "Somebody" }).ShouldBeEmpty();
     }
 
     [Fact]

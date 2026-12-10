@@ -6,7 +6,7 @@ xunit.v3 on Microsoft Testing Platform (`global.json`), FakeItEasy for fakes, Sh
 |---|---|---|---|
 | `src/ConcertBuddy.ConsoleApp.Tests` | Telegram helpers, screens, the host and user scenarios with a fake Telegram | none | yes |
 | `src/MusicSearcher.Tests` | clients and converters, with fakes | none | yes |
-| `src/MusicSearcher.ContractTests` | real MusicBrainz and Last.fm | network, Last.fm keys | no |
+| `src/MusicSearcher.ContractTests` | real MusicBrainz, Wikidata, Wikipedia and ListenBrainz | network, a ListenBrainz token | no |
 
 ## Unit tests
 
@@ -25,14 +25,15 @@ They call the real services, so run them by hand when a client library changes:
 dotnet test src/MusicSearcher.ContractTests
 ```
 
-The MusicBrainz tests need no keys. The Last.fm tests are skipped without keys. Set them as user secrets:
+The MusicBrainz, Wikidata and Wikipedia tests need no keys. The ListenBrainz test is skipped without a token. Set it as a user secret:
 
 ```
-dotnet user-secrets set LastFmApiKey "<key>" --project src/MusicSearcher.ContractTests
-dotnet user-secrets set LastFmApiSecret "<secret>" --project src/MusicSearcher.ContractTests
+dotnet user-secrets set ListenBrainzToken "<token>" --project src/MusicSearcher.ContractTests
 ```
 
-or as the environment variables `CONCERTBUDDY_LastFmApiKey` and `CONCERTBUDDY_LastFmApiSecret`.
+or as the environment variable `CONCERTBUDDY_ListenBrainzToken`.
+
+On Windows the ListenBrainz test is skipped with a note even with the token: ListenBrainz shows .NET on Windows a browser check page instead of the API. The bot in its Linux image gets the data, so check the top tracks on the dev bot in Docker.
 
 MusicBrainz allows about 1 request per second and may answer `503` when it is busy, so a single failed test can be a temporary problem of the service.
 

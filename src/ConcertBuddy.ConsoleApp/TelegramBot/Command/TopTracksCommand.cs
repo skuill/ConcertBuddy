@@ -8,7 +8,7 @@ using Telegram.Bot.Types;
 namespace ConcertBuddy.ConsoleApp.TelegramBot.Command;
 
 /// <summary>
-/// The top tracks of the artist on Last.fm in place of the card.
+/// The top tracks of the artist on ListenBrainz in place of the card.
 /// </summary>
 public class TopTracksCommand : ScreenCallbackCommand
 {

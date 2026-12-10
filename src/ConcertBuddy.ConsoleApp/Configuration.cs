@@ -16,16 +16,10 @@ public class Configuration
     public string? SetlistFmApiKey { get; set; }
 
     /// <summary>
-    /// API key and secret need to authenticating with the API.
-    /// Documentation: https://www.last.fm/api/authentication
+    /// Token of a ListenBrainz account for the top tracks of an artist; without it the card has no Top tracks button.
+    /// Sign in at https://listenbrainz.org with a MusicBrainz account (free), the token is at https://listenbrainz.org/settings/
     /// </summary>
-    public string? LastFmApiKey { get; set; }
-
-    /// <summary>
-    /// API key and secret need to authenticating with the API.
-    /// Documentation: https://www.last.fm/api/authentication
-    /// </summary>
-    public string? LastFmApiSecret { get; set; }
+    public string? ListenBrainzToken { get; set; }
 
     /// <summary>
     /// To access Yandex API you need authorization. You can do it via OAuth token
@@ -42,7 +36,25 @@ public class Configuration
 
     public bool IsSetlistFmAvailable() => !string.IsNullOrWhiteSpace(SetlistFmApiKey);
 
-    public bool IsLastFmAvailable() => !string.IsNullOrWhiteSpace(LastFmApiKey) && !string.IsNullOrWhiteSpace(LastFmApiSecret);
+    public bool IsListenBrainzAvailable() => !string.IsNullOrWhiteSpace(ListenBrainzToken);
 
     public bool IsYandexAvailable() => !string.IsNullOrEmpty(YandexToken);
+
+    /// <summary>
+    /// The music services for the start line of the log, with the setting a service misses:
+    /// "MusicBrainz on, Wikipedia on, Setlist.fm on, ListenBrainz off (no ListenBrainzToken), Yandex Music on".
+    /// </summary>
+    public string DescribeMusicServices()
+    {
+        return string.Join(", ", new[]
+        {
+            "MusicBrainz on",
+            "Wikipedia on",
+            Describe("Setlist.fm", IsSetlistFmAvailable(), nameof(SetlistFmApiKey)),
+            Describe("ListenBrainz", IsListenBrainzAvailable(), nameof(ListenBrainzToken)),
+            Describe("Yandex Music", IsYandexAvailable(), nameof(YandexToken)),
+        });
+
+        static string Describe(string service, bool available, string setting) => available ? $"{service} on" : $"{service} off (no {setting})";
+    }
 }

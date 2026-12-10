@@ -13,6 +13,7 @@ public class MusicServiceHttpClientsTest
 {
     private const int Retries = 2;
     private const string Url = "https://musicbrainz.org/ws/2/artist";
+    private const string WikidataUrl = "https://www.wikidata.org/w/api.php?action=query&list=search";
     private static readonly TimeSpan SafetyTimeout = TimeSpan.FromSeconds(10);
 
     [Theory]
@@ -89,9 +90,63 @@ public class MusicServiceHttpClientsTest
         time.Delays.ShouldBe(new[] { TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(4) });
     }
 
+    [Fact]
+    public async Task Wikimedia_SearchTooBusyOnce_RetriesAfterOneSecondAndSucceeds()
+    {
+        // Arrange: Wikidata answers 200 with the error and no data (#100).
+        var time = new RecordingTimeProvider();
+        var handler = new FakeHttpMessageHandler(() => Json(WikimediaBusyHandlerTest.TooBusy), () => Json("""{"query":{"search":[]}}"""));
+        var client = CreateClient(MusicServiceHttpClients.WikimediaClientName, handler, defaultPolicy: true, time: time);
+
+        // Act
+        var response = await client.GetAsync(WikidataUrl, TestContext.Current.CancellationToken);
+
+        // Assert
+        (response.StatusCode, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldBe((HttpStatusCode.OK, """{"query":{"search":[]}}"""));
+        handler.Calls.ShouldBe(2);
+        time.Delays.ShouldBe(new[] { TimeSpan.FromSeconds(1) });
+    }
+
+    [Fact]
+    public async Task Wikimedia_SearchAlwaysTooBusy_ServiceUnavailableAfterOneRetry()
+    {
+        // Arrange
+        var time = new RecordingTimeProvider();
+        var handler = new FakeHttpMessageHandler(() => Json(WikimediaBusyHandlerTest.TooBusy));
+        var client = CreateClient(MusicServiceHttpClients.WikimediaClientName, handler, defaultPolicy: true, time: time);
+
+        // Act
+        var response = await client.GetAsync(WikidataUrl, TestContext.Current.CancellationToken);
+
+        // Assert
+        (response.StatusCode, response.ReasonPhrase).ShouldBe((HttpStatusCode.ServiceUnavailable, "Wikimedia: cirrussearch-too-busy-error"));
+        handler.Calls.ShouldBe(2);
+    }
+
+    [Theory]
+    [InlineData(MusicServiceHttpClients.WikimediaClientName)]
+    [InlineData(MusicServiceHttpClients.ListenBrainzClientName)]
+    public async Task Request_AlwaysBusy_TwoAttemptsOneSecondApart(string name)
+    {
+        // Arrange
+        var time = new RecordingTimeProvider();
+        var handler = new FakeHttpMessageHandler(() => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+        var client = CreateClient(name, handler, defaultPolicy: true, time: time);
+
+        // Act
+        var response = await client.GetAsync(WikidataUrl, TestContext.Current.CancellationToken);
+
+        // Assert
+        response.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
+        handler.Calls.ShouldBe(2);
+        time.Delays.ShouldBe(new[] { TimeSpan.FromSeconds(1) });
+    }
+
     [Theory]
     [InlineData(MusicServiceHttpClients.MusicBrainzClientName, 4, 3)]
     [InlineData(MusicServiceHttpClients.SetlistFmClientName, 10, 5)]
+    [InlineData(MusicServiceHttpClients.WikimediaClientName, 4, 3)]
+    [InlineData(MusicServiceHttpClients.ListenBrainzClientName, 4, 3)]
     public async Task Request_DefaultPolicy_TotalAndAttemptTimeouts(string name, int totalSeconds, int attemptSeconds)
     {
         // Arrange
@@ -287,6 +342,8 @@ public class MusicServiceHttpClientsTest
         services.AddHttpClient(name).ConfigurePrimaryHttpMessageHandler(() => handler);
         return services.BuildServiceProvider().GetRequiredService<IHttpClientFactory>().CreateClient(name);
     }
+
+    private static HttpResponseMessage Json(string body) => new(HttpStatusCode.OK) { Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json") };
 
     private sealed class HangingHandler : HttpMessageHandler
     {
