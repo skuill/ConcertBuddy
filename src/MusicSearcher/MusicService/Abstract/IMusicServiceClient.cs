@@ -7,12 +7,15 @@ public interface IMusicServiceClient
 {
     public MusicServiceType MusicServiceType { get; }
 
-    public Task<MusicArtistBase> GetArtistByMBID(string mbid);
+    /// <summary>
+    /// Null when the service does not know the artist: a normal result, not a failure.
+    /// </summary>
+    public Task<MusicArtistBase?> GetArtistByMBID(string mbid);
 
     public Task<MusicArtistBase> SearchArtistByName(string name);
 
     /// <summary>
-    /// Artists for the name, best first: the search when MusicBrainz does not answer (#91).
+    /// Artists for the name, best first: the search when MusicBrainz does not answer (#91, Wikidata since #100).
     /// </summary>
     public Task<IReadOnlyList<MusicArtistBase>> SearchArtistsByName(string name, int limit, int offset);
 

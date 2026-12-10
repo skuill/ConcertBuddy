@@ -24,15 +24,13 @@ internal sealed class TestArtist : MusicArtistBase
 
     public override int? Score => null;
 
-    public override Uri? ImageUri => null;
-
     public string? BiographyValue { get; init; }
 
     public override string? Biography => BiographyValue;
 
-    public string? FullBiographyValue { get; init; }
+    public string? DescriptionValue { get; init; }
 
-    public override string? FullBiography => FullBiographyValue;
+    public override string? Description => DescriptionValue;
 
     public string? AreaValue { get; init; }
 
@@ -45,10 +43,6 @@ internal sealed class TestArtist : MusicArtistBase
     public string? TypeValue { get; init; }
 
     public override string? Type => TypeValue;
-
-    public long? ListenersValue { get; init; }
-
-    public override long? Listeners => ListenersValue;
 
     public string? CountryValue { get; init; }
 

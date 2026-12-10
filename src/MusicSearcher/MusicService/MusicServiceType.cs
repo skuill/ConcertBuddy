@@ -4,6 +4,7 @@ public enum MusicServiceType
 {
     None,
     MusicBrainz,
-    LastFm,
+    Wikipedia,
+    ListenBrainz,
     Yandex
 }

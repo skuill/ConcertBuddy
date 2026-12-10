@@ -1,16 +1,16 @@
-﻿using FakeItEasy;
+using FakeItEasy;
 using Hqub.MusicBrainz;
-using HqubArtist = Hqub.Lastfm.Entities.Artist;
 using LyricsScraperNET;
 using LyricsScraperNET.Models.Requests;
 using LyricsScraperNET.Models.Responses;
 using Microsoft.Extensions.Logging;
 using MusicSearcher.Model;
 using MusicSearcher.Model.Abstract;
-using MusicSearcher.Model.LastFm;
+using MusicSearcher.Model.Wikipedia;
 using MusicSearcher.MusicService;
 using MusicSearcher.MusicService.Abstract;
 using MusicSearcher.MusicService.SetlistFm;
+using MusicSearcher.MusicService.Wikipedia;
 using MusicSearcher.Tests.Http;
 using Shouldly;
 using System.Net;
@@ -32,8 +32,8 @@ public class MusicSearcherClientTest
     {
         // Arrange
         var yandex = CreateService(CreateTrack(MusicServiceType.Yandex, "One", downloadLink: "https://audio"));
-        var lastFm = CreateService(CreateTrack(MusicServiceType.LastFm, "One (Live)", externalLink: "https://last.fm"));
-        var client = CreateClient(yandex, lastFm);
+        var other = CreateService(CreateTrack(MusicServiceType.MusicBrainz, "One (Live)", externalLink: "https://musicbrainz.org"));
+        var client = CreateClient(yandex, other);
 
         // Act
         var result = (MusicTrack)await client.SearchTrack(Artist, Song);
@@ -42,9 +42,9 @@ public class MusicSearcherClientTest
         result.Count().ShouldBe(2);
         result.TrackName.ShouldBe("One");
         result.DownloadLink.ShouldBe("https://audio");
-        result.TrackExternalLink.ShouldBe("https://last.fm");
+        result.TrackExternalLink.ShouldBe("https://musicbrainz.org");
         A.CallTo(() => yandex.SearchTrack(Artist, Song)).MustHaveHappenedOnceExactly();
-        A.CallTo(() => lastFm.SearchTrack(Artist, Song)).MustHaveHappenedOnceExactly();
+        A.CallTo(() => other.SearchTrack(Artist, Song)).MustHaveHappenedOnceExactly();
     }
 
     [Fact]
@@ -196,7 +196,7 @@ public class MusicSearcherClientTest
 
         // Assert
         exception.Service.ShouldBe("MusicBrainz");
-        // Without Last.fm: MusicBrainz, then MusicBrainz once more.
+        // Without Wikipedia: MusicBrainz, then MusicBrainz once more.
         handler.Calls.ShouldBe(2);
     }
 
@@ -293,16 +293,16 @@ public class MusicSearcherClientTest
     }
 
     [Fact]
-    public async Task SearchArtistsByName_MusicBrainzBusy_ArtistsOfLastFmThatHaveAnMbid()
+    public async Task SearchArtistsByName_MusicBrainzBusy_ArtistsOfWikidataThatHaveAnMbid()
     {
         // Arrange
-        var lastFm = CreateLastFm();
-        A.CallTo(() => lastFm.SearchArtistsByName(Artist, 5, 10)).Returns(new MusicArtistBase[]
+        var wikipedia = CreateWikipedia();
+        A.CallTo(() => wikipedia.SearchArtistsByName(Artist, 5, 10)).Returns(new MusicArtistBase[]
         {
-            new LastFmMusicArtist(new HqubArtist { Name = Artist, MBID = Mbid }),
-            new LastFmMusicArtist(new HqubArtist { Name = "Metallica Tribute" }),
+            WikipediaArtist(Artist, Mbid),
+            WikipediaArtist("Metallica Tribute", mbid: null),
         });
-        var client = CreateClient(Busy(), lastFm);
+        var client = CreateClient(Busy(), wikipedia);
 
         // Act
         var result = (await client.SearchArtistsByName(Artist, limit: 5, offset: 10)).ToList();
@@ -310,51 +310,51 @@ public class MusicSearcherClientTest
         // Assert
         result.Select(x => (x.MBID, x.Name)).ShouldBe(new (string?, string?)[] { (Mbid, Artist) });
         result[0].IsMusicArtistExist(MusicServiceType.MusicBrainz).ShouldBeFalse();
-        result[0].IsMusicArtistExist(MusicServiceType.LastFm).ShouldBeTrue();
-        A.CallTo(() => lastFm.SearchArtistsByName(Artist, 5, 10)).MustHaveHappenedOnceExactly();
+        result[0].IsMusicArtistExist(MusicServiceType.Wikipedia).ShouldBeTrue();
+        A.CallTo(() => wikipedia.SearchArtistsByName(Artist, 5, 10)).MustHaveHappenedOnceExactly();
     }
 
     [Fact]
-    public async Task SearchArtistsByName_MusicBrainzAnswers_LastFmIsNotAsked()
+    public async Task SearchArtistsByName_MusicBrainzAnswers_WikidataIsNotAsked()
     {
         // Arrange
-        var lastFm = CreateLastFm();
-        var client = CreateClient(new FakeHttpMessageHandler(SearchAnswer), lastFm);
+        var wikipedia = CreateWikipedia();
+        var client = CreateClient(new FakeHttpMessageHandler(SearchAnswer), wikipedia);
 
         // Act
         var result = (await client.SearchArtistsByName(Artist)).ToList();
 
         // Assert
         result[0].IsMusicArtistExist(MusicServiceType.MusicBrainz).ShouldBeTrue();
-        A.CallTo(() => lastFm.SearchArtistsByName(A<string>._, A<int>._, A<int>._)).MustNotHaveHappened();
+        A.CallTo(() => wikipedia.SearchArtistsByName(A<string>._, A<int>._, A<int>._)).MustNotHaveHappened();
     }
 
     [Fact]
-    public async Task SearchArtistsByName_MusicBrainzAndLastFmBusy_Unavailable()
+    public async Task SearchArtistsByName_MusicBrainzAndWikidataBusy_Unavailable()
     {
         // Arrange
-        var lastFm = CreateLastFm();
-        A.CallTo(() => lastFm.SearchArtistsByName(Artist, 5, 0)).ThrowsAsync(new TimeoutException());
+        var wikipedia = CreateWikipedia();
+        A.CallTo(() => wikipedia.SearchArtistsByName(Artist, 5, 0)).ThrowsAsync(new TimeoutException());
         var musicBrainz = Busy();
-        var client = CreateClient(musicBrainz, lastFm);
+        var client = CreateClient(musicBrainz, wikipedia);
 
         // Act
         var exception = await Should.ThrowAsync<MusicServiceUnavailableException>(() => client.SearchArtistsByName(Artist));
 
-        // Assert: MusicBrainz, Last.fm, MusicBrainz once more.
+        // Assert: MusicBrainz, Wikidata, MusicBrainz once more.
         exception.Service.ShouldBe("MusicBrainz");
         musicBrainz.Calls.ShouldBe(2);
-        A.CallTo(() => lastFm.SearchArtistsByName(Artist, 5, 0)).MustHaveHappenedOnceExactly();
+        A.CallTo(() => wikipedia.SearchArtistsByName(Artist, 5, 0)).MustHaveHappenedOnceExactly();
     }
 
     [Fact]
-    public async Task SearchArtistsByName_MusicBrainzBusyAndLastFmFails_MusicBrainzAgainFindsTheArtists()
+    public async Task SearchArtistsByName_MusicBrainzBusyAndWikidataFails_MusicBrainzAgainFindsTheArtists()
     {
         // Arrange
-        var lastFm = CreateLastFm();
-        A.CallTo(() => lastFm.SearchArtistsByName(Artist, 5, 0)).ThrowsAsync(new TimeoutException());
+        var wikipedia = CreateWikipedia();
+        A.CallTo(() => wikipedia.SearchArtistsByName(Artist, 5, 0)).ThrowsAsync(new TimeoutException());
         var musicBrainz = new FakeHttpMessageHandler(() => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable), SearchAnswer);
-        var client = CreateClient(musicBrainz, lastFm);
+        var client = CreateClient(musicBrainz, wikipedia);
 
         // Act
         var result = (await client.SearchArtistsByName(Artist)).ToList();
@@ -363,18 +363,17 @@ public class MusicSearcherClientTest
         result.Select(x => (x.MBID, x.Name)).ShouldBe(new (string?, string?)[] { (Mbid, Artist) });
         result[0].IsMusicArtistExist(MusicServiceType.MusicBrainz).ShouldBeTrue();
         musicBrainz.Calls.ShouldBe(2);
-        A.CallTo(() => lastFm.SearchArtistsByName(Artist, 5, 0)).MustHaveHappenedOnceExactly();
+        A.CallTo(() => wikipedia.SearchArtistsByName(Artist, 5, 0)).MustHaveHappenedOnceExactly();
     }
 
     [Fact]
-    public async Task SearchArtistByMBID_MusicBrainzBusyAndLastFmFails_MusicBrainzAgainGivesTheFullCardAndCachesIt()
+    public async Task SearchArtistByMBID_MusicBrainzBusyAndWikipediaFails_MusicBrainzAgainGivesTheFullCardAndCachesIt()
     {
-        // Arrange: Last.fm fails both for the card and for the biography afterwards.
-        var lastFm = CreateLastFm();
-        A.CallTo(() => lastFm.GetAvailableSearch()).Returns(AvailableSearchType.MBID);
-        A.CallTo(() => lastFm.GetArtistByMBID(Mbid)).ThrowsAsync(new Exception("LastFM did not answer"));
+        // Arrange: Wikipedia fails both for the card and for the biography afterwards.
+        var wikipedia = CreateWikipedia();
+        A.CallTo(() => wikipedia.GetArtistByMBID(Mbid)).ThrowsAsync(new TimeoutException("Wikipedia did not answer"));
         var musicBrainz = new FakeHttpMessageHandler(() => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable), ArtistAnswer);
-        var client = CreateClient(musicBrainz, lastFm);
+        var client = CreateClient(musicBrainz, wikipedia);
 
         // Act
         var first = await client.SearchArtistByMBID(Mbid);
@@ -387,29 +386,29 @@ public class MusicSearcherClientTest
             result.IsMusicArtistExist(MusicServiceType.MusicBrainz).ShouldBeTrue();
         }
         musicBrainz.Calls.ShouldBe(2);
-        A.CallTo(() => lastFm.GetArtistByMBID(Mbid)).MustHaveHappenedTwiceExactly();
+        A.CallTo(() => wikipedia.GetArtistByMBID(Mbid)).MustHaveHappenedTwiceExactly();
     }
 
     [Fact]
-    public async Task SearchArtistsByName_MusicBrainzBusyAndLastFmHasNoArtistWithAnMbid_UnavailableNotNothingFound()
+    public async Task SearchArtistsByName_MusicBrainzBusyAndWikidataHasNoArtistWithAnMbid_UnavailableNotNothingFound()
     {
         // Arrange
-        var lastFm = CreateLastFm();
-        A.CallTo(() => lastFm.SearchArtistsByName(Artist, 5, 0)).Returns(new MusicArtistBase[] { new LastFmMusicArtist(new HqubArtist { Name = "Metallica Tribute" }) });
-        var client = CreateClient(Busy(), lastFm);
+        var wikipedia = CreateWikipedia();
+        A.CallTo(() => wikipedia.SearchArtistsByName(Artist, 5, 0)).Returns(new MusicArtistBase[] { WikipediaArtist("Metallica Tribute", mbid: null) });
+        var client = CreateClient(Busy(), wikipedia);
 
         // Act, Assert
         await Should.ThrowAsync<MusicServiceUnavailableException>(() => client.SearchArtistsByName(Artist));
     }
 
     [Fact]
-    public async Task SearchArtistByMBID_MusicBrainzBusy_CardOfLastFmNotCached()
+    public async Task SearchArtistByMBID_MusicBrainzBusy_CardOfWikipediaNotCached()
     {
         // Arrange
-        var lastFm = CreateLastFm();
-        A.CallTo(() => lastFm.GetArtistByMBID(Mbid)).Returns(new LastFmMusicArtist(new HqubArtist { Name = Artist, MBID = Mbid, Url = "https://www.last.fm/music/Metallica" }));
+        var wikipedia = CreateWikipedia();
+        A.CallTo(() => wikipedia.GetArtistByMBID(Mbid)).Returns(WikipediaArtist(Artist, Mbid, new Uri("https://en.wikipedia.org/wiki/Metallica")));
         var musicBrainz = Busy();
-        var client = CreateClient(musicBrainz, lastFm);
+        var client = CreateClient(musicBrainz, wikipedia);
 
         // Act
         var first = await client.SearchArtistByMBID(Mbid);
@@ -418,64 +417,157 @@ public class MusicSearcherClientTest
         // Assert
         foreach (var result in new[] { first, second })
         {
-            (result.Name, result.MBID, result.ExternalUrl).ShouldBe((Artist, Mbid, new Uri("https://www.last.fm/music/Metallica")));
+            (result.Name, result.MBID, result.ExternalUrl).ShouldBe((Artist, Mbid, new Uri("https://en.wikipedia.org/wiki/Metallica")));
             result.IsMusicArtistExist(MusicServiceType.MusicBrainz).ShouldBeFalse();
         }
         // Not cached: the second tap asks MusicBrainz again.
         musicBrainz.Calls.ShouldBe(2);
-        A.CallTo(() => lastFm.GetArtistByMBID(Mbid)).MustHaveHappenedTwiceExactly();
+        A.CallTo(() => wikipedia.GetArtistByMBID(Mbid)).MustHaveHappenedTwiceExactly();
     }
 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task SearchArtistByMBID_MusicBrainzBusyAndLastFmDoesNotHelp_Unavailable(bool lastFmFails)
+    public async Task SearchArtistByMBID_MusicBrainzBusyAndWikipediaDoesNotHelp_Unavailable(bool wikipediaFails)
     {
         // Arrange
-        var lastFm = CreateLastFm();
-        var call = A.CallTo(() => lastFm.GetArtistByMBID(Mbid));
-        if (lastFmFails)
+        var wikipedia = CreateWikipedia();
+        var call = A.CallTo(() => wikipedia.GetArtistByMBID(Mbid));
+        if (wikipediaFails)
         {
-            call.ThrowsAsync(new Exception("LastFM did not answer"));
+            call.ThrowsAsync(new TimeoutException("Wikipedia did not answer"));
         }
         else
         {
-            call.Returns(new LastFmMusicArtist(new HqubArtist()));
+            call.Returns((MusicArtistBase?)null);
         }
         var musicBrainz = Busy();
-        var client = CreateClient(musicBrainz, lastFm);
+        var client = CreateClient(musicBrainz, wikipedia);
 
         // Act
         var exception = await Should.ThrowAsync<MusicServiceUnavailableException>(() => client.SearchArtistByMBID(Mbid));
 
-        // Assert: MusicBrainz, Last.fm, MusicBrainz once more.
+        // Assert: MusicBrainz, Wikipedia, MusicBrainz once more.
         exception.Service.ShouldBe("MusicBrainz");
         musicBrainz.Calls.ShouldBe(2);
-        A.CallTo(() => lastFm.GetArtistByMBID(Mbid)).MustHaveHappenedOnceExactly();
+        A.CallTo(() => wikipedia.GetArtistByMBID(Mbid)).MustHaveHappenedOnceExactly();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SearchArtistByMBID_MusicBrainzAnswers_WikipediaAddsTheArticleOrNothingWithoutWarning(bool hasItem)
+    {
+        // Arrange
+        var url = new Uri("https://en.wikipedia.org/wiki/Metallica");
+        var wikipedia = CreateWikipedia();
+        A.CallTo(() => wikipedia.GetArtistByMBID(Mbid)).Returns(hasItem ? WikipediaArtist(Artist, Mbid, url) : null);
+        var client = CreateClient(new FakeHttpMessageHandler(ArtistAnswer), wikipedia);
+
+        // Act
+        var result = await client.SearchArtistByMBID(Mbid);
+
+        // Assert
+        (result.Name, result.MBID, result.Country, result.Biography, result.ExternalUrl).ShouldBe(hasItem
+            ? (Artist, Mbid, "US", "Metallica is an American heavy metal band.", url)
+            : (Artist, Mbid, "US", null, null));
+        result.IsMusicArtistExist(MusicServiceType.Wikipedia).ShouldBe(hasItem);
+        AssertLogged(LogLevel.Warning, 0);
     }
 
     [Fact]
-    public async Task SearchArtistByMBID_MusicBrainzHasNoSuchArtist_LastFmIsNotAsked()
+    public async Task SearchArtistByMBID_MusicBrainzHasNoSuchArtist_WikipediaIsNotAsked()
     {
         // Arrange
-        var lastFm = CreateLastFm();
-        var client = CreateClient(new FakeHttpMessageHandler(() => new HttpResponseMessage(HttpStatusCode.NotFound)), lastFm);
+        var wikipedia = CreateWikipedia();
+        var client = CreateClient(new FakeHttpMessageHandler(() => new HttpResponseMessage(HttpStatusCode.NotFound)), wikipedia);
 
         // Act
         var result = await client.SearchArtistByMBID(Mbid);
 
         // Assert
         result.Name.ShouldBeNull();
-        A.CallTo(() => lastFm.GetArtistByMBID(A<string>._)).MustNotHaveHappened();
+        A.CallTo(() => wikipedia.GetArtistByMBID(A<string>._)).MustNotHaveHappened();
+    }
+
+    [Fact]
+    public async Task SearchTopTracks_ServiceGivesTracks_TheTracks()
+    {
+        // Arrange: a service without top tracks comes first.
+        var tracks = new List<MusicTrackBase> { CreateTrack(MusicServiceType.ListenBrainz, "Enter Sandman"), CreateTrack(MusicServiceType.ListenBrainz, Song) };
+        var yandex = CreateTopTracksService(MusicServiceType.Yandex);
+        A.CallTo(() => yandex.SearchTopTracks(A<MusicArtistBase>._)).ThrowsAsync(new NotImplementedException());
+        var listenBrainz = CreateTopTracksService(MusicServiceType.ListenBrainz);
+        A.CallTo(() => listenBrainz.SearchTopTracks(A<MusicArtistBase>._)).Returns(tracks);
+        var client = CreateClient(new FakeHttpMessageHandler(ArtistAnswer), yandex, listenBrainz);
+
+        // Act
+        var result = await client.SearchTopTracks(Mbid);
+
+        // Assert
+        result.ShouldBe(tracks);
+        A.CallTo(() => listenBrainz.SearchTopTracks(A<MusicArtistBase>.That.Matches(x => x.MBID == Mbid))).MustHaveHappenedOnceExactly();
+        AssertLogged(LogLevel.Warning, 0);
+    }
+
+    [Fact]
+    public async Task SearchTopTracks_ServiceHasNone_EmptyWithoutWarning()
+    {
+        // Arrange
+        var listenBrainz = CreateTopTracksService(MusicServiceType.ListenBrainz);
+        A.CallTo(() => listenBrainz.SearchTopTracks(A<MusicArtistBase>._)).Returns(new List<MusicTrackBase>());
+        var client = CreateClient(new FakeHttpMessageHandler(ArtistAnswer), listenBrainz);
+
+        // Act
+        var result = await client.SearchTopTracks(Mbid);
+
+        // Assert
+        result.ShouldBeEmpty();
+        AssertLogged(LogLevel.Warning, 0);
+    }
+
+    [Fact]
+    public async Task SearchTopTracks_ServiceFails_UnavailableNotNothingFound()
+    {
+        // Arrange
+        var error = new HttpRequestException("401 Unauthorized");
+        var listenBrainz = CreateTopTracksService(MusicServiceType.ListenBrainz);
+        A.CallTo(() => listenBrainz.SearchTopTracks(A<MusicArtistBase>._)).ThrowsAsync(error);
+        var client = CreateClient(new FakeHttpMessageHandler(ArtistAnswer), listenBrainz);
+
+        // Act
+        var exception = await Should.ThrowAsync<MusicServiceUnavailableException>(() => client.SearchTopTracks(Mbid));
+
+        // Assert
+        (exception.Service, exception.InnerException).ShouldBe(("ListenBrainz", (Exception?)error));
+        AssertLogged(LogLevel.Warning, 1, $"ListenBrainz did not answer the top tracks of [{Mbid}]");
     }
 
     private static FakeHttpMessageHandler Busy() => new(() => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
 
-    private static IMusicServiceClient CreateLastFm()
+    /// <summary>
+    /// A service of top tracks: it does not take part in the artist card.
+    /// </summary>
+    private static IMusicServiceClient CreateTopTracksService(MusicServiceType type)
     {
-        var lastFm = A.Fake<IMusicServiceClient>();
-        A.CallTo(() => lastFm.MusicServiceType).Returns(MusicServiceType.LastFm);
-        return lastFm;
+        var service = A.Fake<IMusicServiceClient>();
+        A.CallTo(() => service.MusicServiceType).Returns(type);
+        A.CallTo(() => service.GetAvailableSearch()).Returns(AvailableSearchType.None);
+        return service;
+    }
+
+    private static IMusicServiceClient CreateWikipedia()
+    {
+        var wikipedia = A.Fake<IMusicServiceClient>();
+        A.CallTo(() => wikipedia.MusicServiceType).Returns(MusicServiceType.Wikipedia);
+        A.CallTo(() => wikipedia.GetAvailableSearch()).Returns(AvailableSearchType.MBID);
+        return wikipedia;
+    }
+
+    private static WikipediaMusicArtist WikipediaArtist(string name, string? mbid, Uri? url = null)
+    {
+        var article = url == null ? null : new WikipediaArticle(name, "Metallica is an American heavy metal band.", url);
+        return new WikipediaMusicArtist(mbid!, new WikidataEntity("Q15920", name, "American heavy metal band", mbid, new Dictionary<string, string>()), article);
     }
 
     private void AssertLogged(LogLevel level, int times, string messageStart = "")
@@ -497,7 +589,7 @@ public class MusicSearcherClientTest
     private MusicSearcherClient CreateClient(HttpMessageHandler musicBrainz, params IMusicServiceClient[] services)
     {
         var httpClient = new HttpClient(musicBrainz) { BaseAddress = new Uri(MusicBrainzClient.ServiceBaseAddress) };
-        return new MusicSearcherClient(_lyricsClient, _setlistClient, services, new MusicBrainzClient(httpClient), A.Fake<ILogger<MusicSearcherClient>>());
+        return new MusicSearcherClient(_lyricsClient, _setlistClient, services, new MusicBrainzClient(httpClient), _logger);
     }
 
     private static string UniqueName() => $"test-{Guid.NewGuid():N}";

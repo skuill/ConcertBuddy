@@ -18,7 +18,6 @@ public class MusicBrainzMusicArtist : MusicArtistBase
     public override string? Name { get => _artist.Name?.Replace("‐", "-"); }
     public override string? MBID { get => _artist.Id; }
     public override int? Score { get => _artist.Score; }
-    public override Uri? ImageUri { get => default; }
     public override string? Biography { get => default; }
     public override string? Area { get => _artist.Area?.Name; }
     public override string? ActiveYears { get => $"{_artist?.LifeSpan?.Begin} - {_artist?.LifeSpan?.End}"; }

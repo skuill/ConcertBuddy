@@ -4,6 +4,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using MusicSearcher.MusicService;
+using MusicSearcher.MusicService.Abstract;
 using Serilog.Extensions.Logging;
 using Shouldly;
 using System.Net;
@@ -45,6 +47,24 @@ public class BotHostTest : BotHostTestBase
         telegram.Answers.Single().ShouldContain("Hi, Tester!");
         telegram.PollingStopped.ShouldBeTrue();
         HandledLines().Single().ShouldStartWith("Handled update: Message /start in Private chat from user -: Found in ");
+    }
+
+    [Fact]
+    public async Task Start_ListenBrainzTokenOnly_LogsTheMusicServicesOnce()
+    {
+        // Arrange
+        var telegram = new FakeTelegram();
+        using var host = CreateHost(telegram, "--Configuration:SetlistFmApiKey=", "--Configuration:ListenBrainzToken=token", "--Configuration:YandexToken=");
+
+        // Act
+        await host.StartAsync(Token);
+        await WaitUntil(() => Logs.Entries.Any(x => x.Message.StartsWith("Music services:")), () => State(telegram));
+        await host.StopAsync(Token).WaitAsync(SafetyTimeout, Token);
+
+        // Assert
+        var line = Logs.Entries.Single(x => x.Message.StartsWith("Music services:"));
+        (line.Level, line.Message).ShouldBe((LogLevel.Information,
+            "Music services: MusicBrainz on, Wikipedia on, Setlist.fm off (no SetlistFmApiKey), ListenBrainz on, Yandex Music off (no YandexToken)"));
     }
 
     [Fact]
@@ -234,6 +254,22 @@ public class BotHostTest : BotHostTestBase
 
         // Assert
         rules.ShouldContain(x => x.ProviderName == typeof(SerilogLoggerProvider).FullName && x.CategoryName == "Polly" && x.LogLevel == LogLevel.Warning);
+    }
+
+    [Theory]
+    [InlineData("", new[] { MusicServiceType.Wikipedia })]
+    [InlineData("token", new[] { MusicServiceType.Wikipedia, MusicServiceType.ListenBrainz })]
+    public void MusicServices_ListenBrainzToken_WikipediaAlwaysListenBrainzOnlyWithTheToken(string token, MusicServiceType[] expected)
+    {
+        // Arrange: Wikipedia needs no key (#100).
+        using var host = Program.CreateHost(new[] { TokenArgument, $"--Configuration:ListenBrainzToken={token}", "--Configuration:YandexToken=" });
+        using var scope = host.Services.CreateScope();
+
+        // Act
+        var services = scope.ServiceProvider.GetServices<IMusicServiceClient>().Select(x => x.MusicServiceType);
+
+        // Assert
+        services.ShouldBe(expected);
     }
 
     /// <summary>

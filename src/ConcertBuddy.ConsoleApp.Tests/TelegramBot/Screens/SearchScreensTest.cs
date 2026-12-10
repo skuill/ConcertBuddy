@@ -67,7 +67,6 @@ public class SearchScreensTest
             Group · United States · 1981 -
             ---
             📝 Setlists → l|{TestArtist.MetallicaMbid}|1 [Primary] | 📅 Upcoming → u|{TestArtist.MetallicaMbid}
-            📖 Full biography → b|{TestArtist.MetallicaMbid}
             🔄 Not this artist? → s|0|{text} | ❌ → /delete
             preview: none
             """.ReplaceLineEndings("\n"));
@@ -170,12 +169,12 @@ public class SearchScreensTest
     }
 
     [Fact]
-    public async Task SearchAsync_MusicBrainzBusyListFromLastFm_NoteUnderTheTitle()
+    public async Task SearchAsync_MusicBrainzBusyListFromWikidata_DescriptionsAndNoteUnderTheTitle()
     {
-        // Arrange: MusicSearcherClient gave the artists of Last.fm (#91): names and MBIDs only.
+        // Arrange: MusicSearcherClient gave the artists of Wikidata (#91, #100): names, MBIDs and descriptions.
         Returns("Metallica", 0,
-            new MusicArtist(new TestArtist { Service = MusicServiceType.LastFm, NameValue = "Metallica", MbidValue = TestArtist.MetallicaMbid, ListenersValue = 3_142_000 }),
-            new MusicArtist(new TestArtist { Service = MusicServiceType.LastFm, NameValue = "Metallica Tribute", MbidValue = "00000000-0000-0000-0000-000000000002", ListenersValue = 850 }));
+            new MusicArtist(new TestArtist { Service = MusicServiceType.Wikipedia, NameValue = "Metallica", MbidValue = TestArtist.MetallicaMbid, DescriptionValue = "American heavy metal band" }),
+            new MusicArtist(new TestArtist { Service = MusicServiceType.Wikipedia, NameValue = "Metallica Tribute", MbidValue = "00000000-0000-0000-0000-000000000002" }));
 
         // Act
         var result = await _screens.SearchAsync("Metallica", 0);
@@ -184,10 +183,10 @@ public class SearchScreensTest
         result.Result.ShouldBe(CommandResult.Found);
         ScreenDump.Of(result.Screen).ShouldBe("""
             Choose the artist for <b>Metallica</b>:
-            <i>MusicBrainz is busy, so this comes from Last.fm.</i>
+            <i>MusicBrainz is busy, so this comes from Wikidata.</i>
             ---
-            🎤 Metallica · 3.1M listeners → a|65f4f0c5-ef9e-490c-aee3-909e7ae6b2ab|0|Metallica
-            🎤 Metallica Tribute · 850 listeners → a|00000000-0000-0000-0000-000000000002|0|Metallica
+            🎤 Metallica · American heavy metal band → a|65f4f0c5-ef9e-490c-aee3-909e7ae6b2ab|0|Metallica
+            🎤 Metallica Tribute → a|00000000-0000-0000-0000-000000000002|0|Metallica
             ❌ → /delete
             preview: none
             """.ReplaceLineEndings("\n"));

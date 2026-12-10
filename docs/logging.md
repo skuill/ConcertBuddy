@@ -4,6 +4,12 @@ The bot logs with Serilog, settings are in the `Serilog` section of `appsettings
 
 ## What the bot logs
 
+At the start, after the line with the version, one line tells which music services are on and which setting an optional one misses:
+
+```
+Music services: MusicBrainz on, Wikipedia on, Setlist.fm on, ListenBrainz off (no ListenBrainzToken), Yandex Music on
+```
+
 At the `Information` level every update gets one line:
 
 ```
@@ -51,7 +57,9 @@ Only the path is logged: the query string holds what the user typed. To see how 
 docker logs CONCERT_BUDDY --since 24h 2>&1 | grep 'MusicBrainz answered'
 ```
 
-When the search or the card then comes from Last.fm, an `Information` line says so ("MusicBrainz is busy: 3 artists of the search from Last.fm", "... the artist [<mbid>] from Last.fm"); when Last.fm does not answer either, a `Warning`.
+When the search then comes from Wikidata or the card from Wikipedia, an `Information` line says so ("MusicBrainz is busy: 3 artists of the search from Wikidata", "... the artist [<mbid>] from Wikipedia"); when they do not answer either, a `Warning`. A busy Wikidata search answers `200` with the error `cirrussearch-too-busy-error`; the bot treats it as a `503`, so Polly logs its retry the same way.
+
+When ListenBrainz does not answer the top tracks, a `Warning` says so ("ListenBrainz did not answer the top tracks of [<mbid>]") and the user gets "busy, try again", not "no top tracks".
 
 ## When Telegram is not available
 

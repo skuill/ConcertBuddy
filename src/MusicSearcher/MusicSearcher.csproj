@@ -4,7 +4,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Hqub.Last.fm" />
     <PackageReference Include="KM.Yandex.Music.Client" />
     <PackageReference Include="LyricsScraperNET" />
     <PackageReference Include="Microsoft.Extensions.Caching.Memory" />

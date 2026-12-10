@@ -215,11 +215,11 @@ public class SearchScenarioTest : BotHostTestBase
     }
 
     [Fact]
-    public async Task Artist_WithLastFmPage_PhotoPreviewAboveTheText()
+    public async Task Artist_WithWikipediaArticle_PhotoPreviewAboveTheText()
     {
         // Arrange
-        var lastFm = new TestArtist { Service = MusicServiceType.LastFm, NameValue = "Metallica", ExternalUrlValue = new Uri("https://www.last.fm/music/Metallica") };
-        A.CallTo(() => _music.SearchArtistByMBID(Mbid)).Returns(new MusicArtist(new List<MusicArtistBase> { TestArtist.Metallica(), lastFm }));
+        var wikipedia = new TestArtist { Service = MusicServiceType.Wikipedia, NameValue = "Metallica", ExternalUrlValue = new Uri("https://en.wikipedia.org/wiki/Metallica") };
+        A.CallTo(() => _music.SearchArtistByMBID(Mbid)).Returns(new MusicArtist(new List<MusicArtistBase> { TestArtist.Metallica(), wikipedia }));
         var telegram = new FakeTelegram(CreateCallbackUpdate(1, $"a|{Mbid}|0|"));
 
         // Act
@@ -227,7 +227,7 @@ public class SearchScenarioTest : BotHostTestBase
 
         // Assert
         var preview = telegram.RequestsOf("editMessageText").Single()["link_preview_options"]!;
-        preview.ToJsonString().ShouldBe("""{"url":"https://www.last.fm/music/Metallica","prefer_large_media":true,"show_above_text":true}""");
+        preview.ToJsonString().ShouldBe("""{"url":"https://en.wikipedia.org/wiki/Metallica","prefer_large_media":true,"show_above_text":true}""");
     }
 
     [Fact]

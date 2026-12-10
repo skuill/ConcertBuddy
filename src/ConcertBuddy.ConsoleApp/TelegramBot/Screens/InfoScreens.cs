@@ -47,7 +47,8 @@ public sealed class InfoScreens
     {
         var html = $"ℹ️ <b>ConcertBuddy</b> {Version}\n\n"
             + "Data: <a href=\"https://musicbrainz.org\">MusicBrainz</a>, <a href=\"https://www.setlist.fm\">setlist.fm</a>, "
-            + "<a href=\"https://www.last.fm\">Last.fm</a>, Yandex Music, lyrics via <a href=\"https://github.com/skuill/LyricsScraperNET\">LyricsScraperNET</a>.\n"
+            + "<a href=\"https://www.wikipedia.org\">Wikipedia</a>, <a href=\"https://www.wikidata.org\">Wikidata</a>, "
+            + "<a href=\"https://listenbrainz.org\">ListenBrainz</a>, Yandex Music, lyrics via <a href=\"https://github.com/skuill/LyricsScraperNET\">LyricsScraperNET</a>.\n"
             + $"Open source: <a href=\"{ProjectUrl}\">github.com/skuill/ConcertBuddy</a>\n\n"
             + "💛 The bot is free. If it helps you, you can support it:";
         var rows = new[]

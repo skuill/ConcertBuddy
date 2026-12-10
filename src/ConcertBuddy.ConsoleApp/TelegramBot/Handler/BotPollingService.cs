@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using MusicSearcher;
 using System.Collections.Concurrent;
 using System.Reflection;
@@ -37,6 +38,7 @@ public sealed class BotPollingService : BackgroundService
     private readonly BotIdentity _botIdentity;
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly IHostEnvironment _environment;
+    private readonly Configuration _configuration;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<BotPollingService> _logger;
 
@@ -51,6 +53,7 @@ public sealed class BotPollingService : BackgroundService
         BotIdentity botIdentity,
         IServiceScopeFactory scopeFactory,
         IHostEnvironment environment,
+        IOptions<Configuration> configuration,
         TimeProvider timeProvider,
         ILogger<BotPollingService> logger)
     {
@@ -59,6 +62,7 @@ public sealed class BotPollingService : BackgroundService
         _botIdentity = botIdentity;
         _scopeFactory = scopeFactory;
         _environment = environment;
+        _configuration = configuration.Value;
         _timeProvider = timeProvider;
         _logger = logger;
     }
@@ -149,6 +153,8 @@ public sealed class BotPollingService : BackgroundService
             botUser.Id,
             version,
             _environment.EnvironmentName);
+        // A missing key only takes a feature away, so the log tells which ones are off and why.
+        _logger.LogInformation("Music services: {Services:l}", _configuration.DescribeMusicServices());
     }
 
     private void OnPollingSucceeded()

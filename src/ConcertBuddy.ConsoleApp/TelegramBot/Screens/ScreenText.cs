@@ -1,14 +1,12 @@
 using MusicSearcher.Model.Abstract;
 using System.Globalization;
-using System.Net;
-using System.Text.RegularExpressions;
 
 namespace ConcertBuddy.ConsoleApp.TelegramBot.Screens;
 
 /// <summary>
 /// Pieces of screen text shared by the screens.
 /// </summary>
-public static partial class ScreenText
+public static class ScreenText
 {
     /// <summary>
     /// Escapes only what Telegram HTML needs; WebUtility.HtmlEncode would also turn "·" and "ö" into numeric entities.
@@ -47,7 +45,8 @@ public static partial class ScreenText
     }
 
     /// <summary>
-    /// "Group · United States · 1981 - ", what tells apart artists with the same name.
+    /// "Group · United States · 1981 - ", what tells apart artists with the same name. Without them, when MusicBrainz is
+    /// busy, the description of Wikidata: "American heavy metal band" (#100).
     /// </summary>
     public static string Describe(MusicArtistBase artist)
     {
@@ -57,41 +56,8 @@ public static partial class ScreenText
             artist.Type,
             artist.Area,
             string.IsNullOrEmpty(years) ? null : artist.ActiveYears!.Trim(),
-            artist.Listeners is { } listeners ? Listeners(listeners) : null,
-        };
-        return string.Join(" · ", parts.Where(part => !string.IsNullOrWhiteSpace(part)));
-    }
-
-    /// <summary>
-    /// "3.1M listeners", "850K listeners", "12 listeners": short, so the names in the buttons stay readable.
-    /// </summary>
-    public static string Listeners(long count)
-    {
-        var number = count switch
-        {
-            >= 1_000_000 => (count / 1_000_000d).ToString("0.#", CultureInfo.InvariantCulture) + "M",
-            >= 1_000 => Math.Round(count / 1_000d).ToString("0", CultureInfo.InvariantCulture) + "K",
-            _ => count.ToString(CultureInfo.InvariantCulture),
-        };
-        return count == 1 ? "1 listener" : $"{number} listeners";
-    }
-
-    private const string LastFmReadMore = "Read more on Last.fm";
-
-    /// <summary>
-    /// The Last.fm biography as plain text: no tags, no "Read more on Last.fm" link and license after it.
-    /// </summary>
-    public static string Biography(string? biography)
-    {
-        if (string.IsNullOrWhiteSpace(biography))
-        {
-            return string.Empty;
-        }
-
-        // Last.fm ends the text with "Read more on Last.fm" and, in the full biography, its license; the screens credit Last.fm themselves.
-        var text = WebUtility.HtmlDecode(HtmlTag().Replace(biography, string.Empty));
-        var end = text.IndexOf(LastFmReadMore, StringComparison.Ordinal);
-        return (end >= 0 ? text[..end] : text).Trim();
+        }.Where(part => !string.IsNullOrWhiteSpace(part)).ToList();
+        return parts.Count > 0 ? string.Join(" · ", parts) : artist.Description?.Trim() ?? string.Empty;
     }
 
     /// <summary>
@@ -104,7 +70,4 @@ public static partial class ScreenText
             ? parsed.ToString("d MMM yyyy", CultureInfo.InvariantCulture)
             : date ?? string.Empty;
     }
-
-    [GeneratedRegex("<.*?>", RegexOptions.Singleline)]
-    private static partial Regex HtmlTag();
 }

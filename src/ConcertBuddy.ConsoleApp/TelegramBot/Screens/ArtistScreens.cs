@@ -11,7 +11,7 @@ using Telegram.Bot.Types.ReplyMarkups;
 namespace ConcertBuddy.ConsoleApp.TelegramBot.Screens;
 
 /// <summary>
-/// The artist card: name, what the artist is, a short biography, the Last.fm page as the preview with the photo.
+/// The artist card: name, what the artist is, a short biography, the Wikipedia article as the preview with the photo (#100).
 /// </summary>
 public sealed class ArtistScreens
 {
@@ -66,13 +66,13 @@ public sealed class ArtistScreens
             html += $"\n{ScreenText.Html(description)}";
         }
 
-        // MusicBrainz did not answer and the card came from Last.fm (#91).
+        // MusicBrainz did not answer and the card came from Wikipedia (#91, #100).
         if (!artist.IsMusicArtistExist(MusicServiceType.MusicBrainz))
         {
-            html += $"\n<i>{SearchScreens.LastFmNote}</i>";
+            html += $"\n<i>{SearchScreens.WikipediaNote}</i>";
         }
 
-        var biography = ScreenText.Biography(artist.Biography);
+        var biography = artist.Biography?.Trim() ?? string.Empty;
         if (biography.Length > 0)
         {
             html += $"\n<blockquote expandable>{ScreenText.Html(ScreenText.Shorten(biography, MaxBiographyLength))}</blockquote>";
@@ -80,21 +80,30 @@ public sealed class ArtistScreens
 
         var setlists = InlineKeyboardButton.WithCallbackData("📝 Setlists", _codec.Encode(CallbackActions.Setlists, mbid, "1"));
         setlists.Style = KeyboardButtonStyle.Primary;
-        var fullBiography = InlineKeyboardButton.WithCallbackData("📖 Full biography", _codec.Encode(CallbackActions.Biography, mbid));
-        InlineKeyboardButton[] more = _configuration.IsLastFmAvailable()
-            ? new[] { fullBiography, InlineKeyboardButton.WithCallbackData("📻 Top tracks", _codec.Encode(CallbackActions.TopTracks, mbid)) }
-            : new[] { fullBiography };
+        var more = new List<InlineKeyboardButton>();
+        // A short lead fits the card as a whole: no button for the same text.
+        if (biography.Length > MaxBiographyLength)
+        {
+            more.Add(InlineKeyboardButton.WithCallbackData("📖 Full biography", _codec.Encode(CallbackActions.Biography, mbid)));
+        }
+        if (HasTopTracks())
+        {
+            more.Add(InlineKeyboardButton.WithCallbackData("📻 Top tracks", _codec.Encode(CallbackActions.TopTracks, mbid)));
+        }
         var rows = new List<InlineKeyboardButton[]>
         {
             new[] { setlists, InlineKeyboardButton.WithCallbackData("📅 Upcoming", _codec.Encode(CallbackActions.Upcoming, mbid)) },
-            more,
-            LastRow(searchOffset, searchText, confidentMatch),
         };
-        return new Screen(html, new InlineKeyboardMarkup(rows), artist[MusicServiceType.LastFm]?.ExternalUrl?.ToString());
+        if (more.Count > 0)
+        {
+            rows.Add(more.ToArray());
+        }
+        rows.Add(LastRow(searchOffset, searchText, confidentMatch));
+        return new Screen(html, new InlineKeyboardMarkup(rows), artist[MusicServiceType.Wikipedia]?.ExternalUrl?.ToString());
     }
 
     /// <summary>
-    /// The whole Last.fm biography as a rich message, credited to Last.fm as its license asks.
+    /// The lead of the Wikipedia article as a rich message, credited to Wikipedia as its license asks (#100).
     /// </summary>
     public async Task<ScreenResult> BiographyAsync(string mbid)
     {
@@ -109,10 +118,10 @@ public sealed class ArtistScreens
         }
 
         var back = new[] { new[] { InlineKeyboardButton.WithCallbackData("⬅️ Artist", _codec.Encode(CallbackActions.Artist, mbid, "0", string.Empty)) } };
-        var biography = ScreenText.Biography(artist.FullBiography ?? artist.Biography);
+        var biography = artist.Biography?.Trim() ?? string.Empty;
         if (biography.Length == 0)
         {
-            var html = $"📖 Last.fm has no biography of <b>{ScreenText.Html(artist.Name)}</b> yet.";
+            var html = $"📖 Wikipedia has no article about <b>{ScreenText.Html(artist.Name)}</b> yet.";
             return new ScreenResult(new Screen(html, new InlineKeyboardMarkup(back)), CommandResult.NotFound);
         }
 
@@ -121,13 +130,15 @@ public sealed class ArtistScreens
         {
             rich.Append($"<p>{ScreenText.Html(paragraph)}</p>");
         }
-        var lastFmUrl = artist[MusicServiceType.LastFm]?.ExternalUrl;
-        if (lastFmUrl != null)
+        var articleUrl = artist[MusicServiceType.Wikipedia]?.ExternalUrl;
+        if (articleUrl != null)
         {
-            rich.Append($"<footer>Biography from <a href=\"{ScreenText.Html(lastFmUrl.ToString())}\">Last.fm</a>, user-contributed text under CC BY-SA</footer>");
+            rich.Append($"<footer>The start of the <a href=\"{ScreenText.Html(articleUrl.ToString())}\">Wikipedia article</a>, text under CC BY-SA 4.0</footer>");
         }
         return new ScreenResult(new Screen(rich.ToString(), new InlineKeyboardMarkup(back), IsRich: true), CommandResult.Found);
     }
+
+    private bool HasTopTracks() => _configuration.IsListenBrainzAvailable();
 
     private InlineKeyboardButton[] LastRow(int searchOffset, string searchText, bool confidentMatch = false)
     {

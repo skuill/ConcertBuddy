@@ -14,14 +14,14 @@ A flow keeps one message and replaces what it shows: a `Screen` is the HTML text
 | Searching | a text message, `/search <name>`, an example, Try again | a text message sends it, a button edits it |
 | Artist list | the search, ⬅️ ➡️, Results (or Not this artist?) of the card | edited in place, page turns without "Searching…"; after nothing found, the list of the other keyboard layout with "Did you mean …?" |
 | Nothing found | the search | tips and example artists, when the other keyboard layout finds nothing either |
-| Service unavailable | the search, the artist card | "busy, try again", Try again repeats the same button; when MusicBrainz does not answer, the list and the card come from Last.fm, with listeners and a note in italics (`docs/external-services.md`) |
-| Artist card | the list, a new search with one artist of exactly the typed name, Artist of the next screens | edited in place, the Last.fm page as the preview, a short biography, Setlists, Upcoming, Full biography, Top tracks, Results back to the list ("Not this artist?" when the search opened it at once) |
-| Full biography | the card | rich, paragraphs and the Last.fm credit (CC BY-SA), Artist |
+| Service unavailable | the search, the artist card, the top tracks | "busy, try again", Try again repeats the same button; when MusicBrainz does not answer, the list comes from Wikidata and the card from Wikipedia, with the Wikidata description and a note in italics (`docs/external-services.md`) |
+| Artist card | the list, a new search with one artist of exactly the typed name, Artist of the next screens | edited in place, the Wikipedia article as the preview (its photo), the start of the article (up to 600 characters), Setlists, Upcoming, Full biography (only for a longer article start), Top tracks (only with a ListenBrainz token), Results back to the list ("Not this artist?" when the search opened it at once) |
+| Full biography | the card | rich, the paragraphs of the article start, the Wikipedia link and its license (CC BY-SA 4.0), Artist |
 | Setlists | the card, Setlists of a setlist | ten per screen (setlist.fm gives twenty per request), 🔜 upcoming, 📭 no songs yet, disabled arrows and the page counter, Artist |
 | Upcoming | the card, Upcoming of a setlist | the next ten concerts, soonest first, from the first setlist.fm page (its newest twenty; an artist with more concerts ahead may miss the soonest, All on setlist.fm shows them, #50 brings a real source), a note that fans add them and no tickets are sold, Artist |
 | Setlist | the setlists, the upcoming concerts, a share link | rich: a table of songs with notes, sets and encores, a summary, the info of the fans and the setlist.fm link (its terms ask for it); Copy setlist, Send to a chat, Share link, Setlists (or Upcoming) |
 | Shared setlist card | Send to a chat, in any chat | sent by the user through inline mode: the same table with the song names as text, Open in ConcertBuddy |
-| Top tracks | the card | edited in place, the Last.fm top tracks as buttons, Artist |
+| Top tracks | the card | edited in place, the ListenBrainz top 10 as buttons, Artist; "busy, try again" when ListenBrainz fails, "no top tracks yet" only when it has none |
 | Track | a song of a setlist or of the top tracks | a **new** rich message, so the setlist stays: the audio player, Lyrics, Copy name, ❌ |
 | Track lyrics | Lyrics, Hide lyrics of the track | the same message: the lyrics under the player, or without them |
 
