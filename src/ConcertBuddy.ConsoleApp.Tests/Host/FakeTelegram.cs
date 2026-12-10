@@ -40,6 +40,8 @@ internal sealed class FakeTelegram : HttpMessageHandler
 
     public Func<HttpResponseMessage> EditResponse { get; set; } = () => Ok(Message);
 
+    public Func<HttpResponseMessage> InlineEditResponse { get; set; } = () => Ok("true");
+
     public ConcurrentQueue<Func<HttpResponseMessage>> PollingFailures { get; } = new();
 
     /// <summary>
@@ -101,6 +103,9 @@ internal sealed class FakeTelegram : HttpMessageHandler
                 return await SendMessage(body.ToJsonString());
             case "sendRichMessage":
                 return SendRichResponse();
+            // A message sent through inline mode is not in a chat of the bot: its edit answers true, not the message.
+            case "editMessageText" when body["inline_message_id"] != null:
+                return InlineEditResponse();
             case "editMessageText":
                 return EditResponse();
             case "deleteMessage":

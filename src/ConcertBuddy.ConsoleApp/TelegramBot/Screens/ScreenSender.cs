@@ -56,10 +56,15 @@ public sealed class ScreenSender
         return new InputRichMessage { Html = screen.Html, Media = screen.Media?.ToArray() };
     }
 
-    private static LinkPreviewOptions Preview(Screen screen)
+    private static LinkPreviewOptions Preview(Screen screen) => Preview(screen.PreviewUrl);
+
+    /// <summary>
+    /// The page above the text, large (the Wikipedia article with the photo), or no preview at all.
+    /// </summary>
+    internal static LinkPreviewOptions Preview(string? previewUrl)
     {
-        return screen.PreviewUrl == null
+        return previewUrl == null
             ? new LinkPreviewOptions { IsDisabled = true }
-            : new LinkPreviewOptions { Url = screen.PreviewUrl, ShowAboveText = true, PreferLargeMedia = true };
+            : new LinkPreviewOptions { Url = previewUrl, ShowAboveText = true, PreferLargeMedia = true };
     }
 }

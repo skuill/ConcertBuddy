@@ -81,9 +81,44 @@ public class BotHandlers : IBotHandlers
             UpdateType.Message => FindMessageCommand(update.Message!),
             UpdateType.EditedMessage => FindMessageCommand(update.EditedMessage!),
             UpdateType.CallbackQuery => FindCallbackCommand(update.CallbackQuery!),
-            UpdateType.InlineQuery => Route<ShareCommand>(CommandList.COMMAND_SHARE, update.InlineQuery!),
+            UpdateType.InlineQuery => FindInlineCommand(update.InlineQuery!),
+            UpdateType.ChosenInlineResult => FindChosenResultCommand(update.ChosenInlineResult!),
             _ => (NoCommand, null),
         };
+    }
+
+    /// <summary>
+    /// "Send to a chat" under a setlist types <c>s_&lt;id&gt;</c>; anything else is a search by name (#14).
+    /// </summary>
+    private (string Name, Func<IExecutableCommand>? Create) FindInlineCommand(InlineQuery query)
+    {
+        return query.Query.TrimStart().StartsWith(SetlistScreens.SharePrefix, StringComparison.Ordinal)
+            ? Route<ShareCommand>(CommandList.COMMAND_SHARE, query)
+            : Route<InlineSearchCommand>(CommandList.COMMAND_SEARCH, query);
+    }
+
+    /// <summary>
+    /// Telegram reports every sent result once inline feedback is on, the shared setlists too: only an artist gets its
+    /// card filled in (#14).
+    /// </summary>
+    private (string Name, Func<IExecutableCommand>? Create) FindChosenResultCommand(ChosenInlineResult chosen)
+    {
+        var mbid = SharedArtistMbid(chosen.ResultId);
+        return mbid != null ? Route<InlineCardCommand>(CommandList.COMMAND_ARTIST, chosen, new SharedArtistId(mbid)) : (NoCommand, null);
+    }
+
+    /// <summary>
+    /// The MBID of <c>a_&lt;mbid&gt;</c>, the start parameter of an artist link and the id of an inline result, or null.
+    /// </summary>
+    private static string? SharedArtistMbid(string text)
+    {
+        if (!text.StartsWith(ArtistScreens.SharePrefix, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var mbid = text[ArtistScreens.SharePrefix.Length..];
+        return ArtistScreens.IsMbid(mbid) ? mbid : null;
     }
 
     private (string Name, Func<IExecutableCommand>? Create) FindMessageCommand(Message message)
@@ -108,6 +143,9 @@ public class BotHandlers : IBotHandlers
             // A share link: t.me/<bot>?start=s_<setlist id> comes as "/start s_<setlist id>".
             CommandList.COMMAND_START when argument.StartsWith(SetlistScreens.SharePrefix, StringComparison.Ordinal) && ShareCommand.IsSetlistId(argument[SetlistScreens.SharePrefix.Length..])
                 => Route<SharedSetlistCommand>(CommandList.COMMAND_SHARE, message, new SharedSetlistId(argument[SetlistScreens.SharePrefix.Length..])),
+            // Open in ConcertBuddy under an artist sent through inline mode: "/start a_<mbid>" (#14).
+            CommandList.COMMAND_START when SharedArtistMbid(argument) is { } mbid
+                => Route<SharedArtistCommand>(CommandList.COMMAND_ARTIST, message, new SharedArtistId(mbid)),
             CommandList.COMMAND_START => Route<InfoCommand>(CommandList.COMMAND_START, message, InfoPage.Start),
             CommandList.COMMAND_HELP => Route<InfoCommand>(CommandList.COMMAND_HELP, message, InfoPage.Help),
             CommandList.COMMAND_ABOUT => Route<InfoCommand>(CommandList.COMMAND_ABOUT, message, InfoPage.About),
@@ -202,7 +240,7 @@ public class BotHandlers : IBotHandlers
 
     private static long? GetUserId(Update update)
     {
-        return (update.Message?.From ?? update.EditedMessage?.From ?? update.CallbackQuery?.From ?? update.InlineQuery?.From)?.Id;
+        return (update.Message?.From ?? update.EditedMessage?.From ?? update.CallbackQuery?.From ?? update.InlineQuery?.From ?? update.ChosenInlineResult?.From)?.Id;
     }
 
     /// <summary>

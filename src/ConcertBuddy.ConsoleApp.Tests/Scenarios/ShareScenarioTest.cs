@@ -65,7 +65,6 @@ public class ShareScenarioTest : BotHostTestBase
 
     [Theory]
     [InlineData("")]
-    [InlineData("metallica")]
     [InlineData("s_")]
     [InlineData("s_not-hex!")]
     public async Task InlineQuery_NotASharedSetlist_NoResults(string query)
@@ -205,7 +204,7 @@ public class ShareScenarioTest : BotHostTestBase
 
         // Assert
         telegram.LastPollBody!["allowed_updates"]!.AsArray().Select(x => x!.GetValue<string>())
-            .ShouldBe(new[] { "message", "edited_message", "callback_query", "inline_query" });
+            .ShouldBe(new[] { "message", "edited_message", "callback_query", "inline_query", "chosen_inline_result" });
     }
 
     private Microsoft.Extensions.Hosting.IHost CreateTestHost(FakeTelegram telegram)

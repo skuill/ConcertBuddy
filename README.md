@@ -32,6 +32,7 @@ With ConcertBuddy, you can:
 - Listen to the songs and read their lyrics.
 - Explore artist and band biographies and top tracks.
 - Share a setlist with your friends.
+- Send an artist into any chat: type `@concert_buddy_bot` and the name.
 
 Everything happens in one message that changes as you go, with a way back from every screen.
 
@@ -56,6 +57,7 @@ A few of the things you can do with ConcertBuddy:
 * ✅ Read the lyrics of the tracks, under the player
   * Different lyric providers: `LRCLIB`, `AZLyrics`, `Genius`, `SongLyrics`, `KPopLyrics`, `LyricsFreak`
 * ✅ Share a setlist: send it to any chat or share a link that opens it in the bot
+* ✅ Search from any chat: `@concert_buddy_bot Metallica` lists the artists, the chosen one is sent as its card with the Wikipedia photo
 
 ## Feedback
 

@@ -1,4 +1,5 @@
 using ConcertBuddy.ConsoleApp.TelegramBot.Callback;
+using ConcertBuddy.ConsoleApp.TelegramBot.Handler;
 using Telegram.Bot.Types.ReplyMarkups;
 
 namespace ConcertBuddy.ConsoleApp.TelegramBot.Screens;
@@ -11,10 +12,12 @@ public sealed class InfoScreens
     public const string ProjectUrl = "https://github.com/skuill/ConcertBuddy";
 
     private readonly CallbackCodec _codec;
+    private readonly BotIdentity _botIdentity;
 
-    public InfoScreens(CallbackCodec codec)
+    public InfoScreens(CallbackCodec codec, BotIdentity botIdentity)
     {
         _codec = codec;
+        _botIdentity = botIdentity;
     }
 
     public static string Version => typeof(InfoScreens).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
@@ -40,6 +43,11 @@ public sealed class InfoScreens
             + "🎧 <b>Listen:</b> tap a song in a setlist or in Top tracks.\n"
             + "🎼 <b>Lyrics:</b> under every track.\n"
             + "📖 <b>Biography:</b> on the artist card.";
+        // The dev bot and the production bot have different usernames (#14).
+        if (_botIdentity.Username != null)
+        {
+            html += $"\n💬 <b>In any chat:</b> type <code>@{ScreenText.Html(_botIdentity.Username)} Metallica</code> and send the artist.";
+        }
         return new Screen(html, new InlineKeyboardMarkup(new[] { new[] { MenuButton(), AboutButton() } }));
     }
 
