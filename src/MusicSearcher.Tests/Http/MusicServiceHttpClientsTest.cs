@@ -225,12 +225,13 @@ public class MusicServiceHttpClientsTest
     [Fact]
     public async Task MusicBrainz_NoTokenLeft_NextRequestWaitsForTheLimiter()
     {
-        // Arrange
+        // Arrange: TryReplenish adds tokens for the time since the limiter was created, so the period is one tick:
+        // with 1 ms a refill within the first millisecond gave part of a token and the queued request never went out (flaky on CI).
         using var limiter = new TokenBucketRateLimiter(new TokenBucketRateLimiterOptions
         {
             TokenLimit = 1,
             TokensPerPeriod = 1,
-            ReplenishmentPeriod = TimeSpan.FromMilliseconds(1),
+            ReplenishmentPeriod = TimeSpan.FromTicks(1),
             AutoReplenishment = false,
             QueueLimit = 1,
         });

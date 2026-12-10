@@ -63,3 +63,4 @@ Stop any other run of the dev bot first (one token, one poller), and remove the 
 
 - Assert whole objects and verify the calls to external clients.
 - Mutation check for every fix or new behavior: break it, run the tests, at least one must fail, restore.
+- A test `TokenBucketRateLimiter` without auto replenishment takes a one-tick `ReplenishmentPeriod`: `TryReplenish` adds tokens for the time passed since the last refill, so with a longer period a fast run gets part of a token and the queued request waits forever.
