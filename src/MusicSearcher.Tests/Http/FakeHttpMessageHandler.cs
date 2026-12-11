@@ -17,10 +17,16 @@ internal sealed class FakeHttpMessageHandler : HttpMessageHandler
 
     public HttpRequestMessage? LastRequest { get; private set; }
 
-    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    /// <summary>
+    /// The body of the last request, read before the caller disposes it.
+    /// </summary>
+    public string? LastBody { get; private set; }
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         LastRequest = request;
+        LastBody = request.Content == null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
         var index = Math.Min(Interlocked.Increment(ref _calls), _responses.Length) - 1;
-        return Task.FromResult(_responses[index]());
+        return _responses[index]();
     }
 }

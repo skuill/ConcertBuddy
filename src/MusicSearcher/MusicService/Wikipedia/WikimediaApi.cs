@@ -91,6 +91,18 @@ public sealed class WikimediaApi : IWikimediaApi
         return new WikipediaArticle(page.GetProperty("title").GetString() ?? title, lead?.Trim() ?? string.Empty, new Uri(pageUrl.GetString()!));
     }
 
+    public async Task<string?> SuggestSpellingAsync(string text, CancellationToken cancellationToken)
+    {
+        // The English Wikipedia knows the most band names; one result is enough, only the suggestion is read.
+        var url = $"https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&list=search&srinfo=suggestion&srprop=&srlimit=1&srsearch={Uri.EscapeDataString(text)}";
+        using var json = await GetJsonAsync(url, cancellationToken);
+        return json.RootElement.GetProperty("query").TryGetProperty("searchinfo", out var info)
+            && info.TryGetProperty("suggestion", out var suggestion)
+            && suggestion.GetString() is { Length: > 0 } value
+                ? value
+                : null;
+    }
+
     private async Task<JsonDocument> GetJsonAsync(string url, CancellationToken cancellationToken)
     {
         using var response = await _httpClient.GetAsync(url, cancellationToken);

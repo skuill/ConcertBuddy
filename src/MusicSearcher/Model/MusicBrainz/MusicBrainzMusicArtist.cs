@@ -25,5 +25,12 @@ public class MusicBrainzMusicArtist : MusicArtistBase
     public override string? Country { get => _artist.Country; }
     public override Uri? ExternalUrl { get => default; }
 
+    public override IReadOnlyList<string> Aliases => _artist.Aliases?
+        .Select(alias => alias.Name?.Replace("‐", "-"))
+        .OfType<string>()
+        .Where(name => name.Length > 0)
+        .Distinct()
+        .ToList() ?? (IReadOnlyList<string>)Array.Empty<string>();
+
     public override MusicServiceType MusicServiceType => MusicServiceType.MusicBrainz;
 }

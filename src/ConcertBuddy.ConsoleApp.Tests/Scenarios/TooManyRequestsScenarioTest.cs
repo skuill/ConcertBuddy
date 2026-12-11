@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using MusicSearcher;
 using MusicSearcher.Model.Abstract;
 using MusicSearcher.MusicBrainz;
+using MusicSearcher.Search;
 using Shouldly;
 using System.Net;
 
@@ -25,7 +26,7 @@ public class TooManyRequestsScenarioTest : BotHostTestBase
 
     public TooManyRequestsScenarioTest()
     {
-        A.CallTo(() => _music.SearchArtistsByName("Metallica", A<ScoreType>._, 5, 0)).Returns(new MusicArtistBase[] { TestArtist.Metallica(), TestArtist.Namesake(2) });
+        A.CallTo(() => _music.SearchArtistsByName("Metallica", A<ScoreType>._, ArtistSearch.Window, 0)).Returns(new MusicArtistBase[] { TestArtist.Metallica(), TestArtist.Namesake(2) });
     }
 
     [Fact]

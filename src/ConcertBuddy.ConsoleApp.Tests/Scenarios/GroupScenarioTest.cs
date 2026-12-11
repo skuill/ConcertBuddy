@@ -9,6 +9,7 @@ using MusicSearcher;
 using MusicSearcher.Model;
 using MusicSearcher.Model.Abstract;
 using MusicSearcher.MusicBrainz;
+using MusicSearcher.Search;
 using Shouldly;
 using System.Text.Json.Nodes;
 
@@ -30,7 +31,7 @@ public class GroupScenarioTest : BotHostTestBase
     public GroupScenarioTest()
     {
         // One artist has exactly the typed name: in a private chat the card would open at once.
-        A.CallTo(() => _music.SearchArtistsByName("metallica", A<ScoreType>._, 5, 0)).Returns(new MusicArtistBase[] { TestArtist.Metallica(), TestArtist.Numbered(2) });
+        A.CallTo(() => _music.SearchArtistsByName("metallica", A<ScoreType>._, ArtistSearch.Window, 0)).Returns(new MusicArtistBase[] { TestArtist.Metallica(), TestArtist.Numbered(2) });
         A.CallTo(() => _music.SearchArtistByMBID(Mbid)).Returns(new MusicArtist(TestArtist.Metallica()));
     }
 

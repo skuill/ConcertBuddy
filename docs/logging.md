@@ -68,6 +68,21 @@ When the search then comes from Wikidata or the card from Wikipedia, an `Informa
 
 When ListenBrainz does not answer the top tracks, a `Warning` says so ("ListenBrainz did not answer the top tracks of [<mbid>]") and the user gets "busy, try again", not "no top tracks".
 
+## The artist search
+
+A new search that finds no artist close to the text logs one `Information` line without the text, to see how often the other spellings help (#49):
+
+```
+Artist search: no artist close to the text, the turn Spelling found one
+Artist search: no artist close to the text, no turn found one
+```
+
+The turns are `OtherLayout`, `Spelling` and `Similar`. The texts tried are at the `Debug` level. When a service of the search does not answer, a `Warning` without the text: "ListenBrainz did not answer the listeners of 25 artists", "Wikipedia did not answer the spelling suggestion", "MusicBrainz did not answer the search of similar names"; the search goes on without it.
+
+```
+docker logs CONCERT_BUDDY --since 24h 2>&1 | grep -o 'Artist search: .*' | sort | uniq -c
+```
+
 ## When Telegram is not available
 
 The first failed attempt gets one line, `Warning` for a temporary problem and `Error` for any other. The next attempts are at the `Debug` level. When polling works again, one `Information` line says so. Between the attempts the bot waits `retry_after` if Telegram sent it, otherwise 1, 2, 4 and up to 60 seconds. An invalid token (`401`) stops the bot.

@@ -28,6 +28,11 @@ public class MusicSearcherClient : IMusicSearcherClient
     private readonly MemoryRequestCache _musicBrainzCache = new(TimeProvider.System);
 
     private const int MEMORY_CACHE_SIZE = 256;
+
+    /// <summary>
+    /// The listeners only sort the search (#49): a slow ListenBrainz must not hold it up for long.
+    /// </summary>
+    internal static readonly TimeSpan ListenersTimeout = TimeSpan.FromSeconds(2);
     private IMemoryCache? _artistMemoryCache;
     private readonly MemoryCacheEntryOptions _memoryCacheEntryOptions;
 
@@ -124,10 +129,9 @@ public class MusicSearcherClient : IMusicSearcherClient
 
     private async Task<IEnumerable<MusicArtistBase>> SearchMusicBrainzArtistsAsync(string name, ScoreType scoreType, int limit, int offset)
     {
-        // By default, search results will be ordered by score, so to get the
-        // best match you could do artists.Items.First(). Sometimes this method
-        // won't work (example: search for 'U2').
-        var artists = await _musicBrainzClient.Artists.SearchAsync(name.Quote(), limit, offset);
+        // The words with the query syntax escaped, not a phrase: "Metallica One" finds Metallica (#49). The order is the
+        // score of MusicBrainz; the search of the bot orders it further (Search.ArtistRanking).
+        var artists = await _musicBrainzClient.Artists.SearchAsync(SearchQuery.Plain(name), limit, offset);
         if (artists == null || !artists.Any())
         {
             _logger?.LogInformation("Can't find artist [{Name}] with search limit {Limit}", name, limit);
@@ -201,6 +205,70 @@ public class MusicSearcherClient : IMusicSearcherClient
         catch (Exception ex)
         {
             _logger?.LogWarning(ex, "Wikipedia did not answer the artist [{ArtistMBID}] either", artistMBID);
+            return null;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<MusicArtistBase>> SearchArtistsBySimilarName(string name, int limit)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return Array.Empty<MusicArtistBase>();
+        }
+
+        try
+        {
+            var artists = await _musicBrainzClient.Artists.SearchAsync(SearchQuery.Similar(name), limit, 0);
+            return artists?.Select(x => (MusicArtistBase)new MusicArtist(new MusicBrainzMusicArtist(x))).ToList()
+                ?? (IReadOnlyList<MusicArtistBase>)Array.Empty<MusicArtistBase>();
+        }
+        catch (Exception ex)
+        {
+            // Without the text: the search text is written at the Debug level only.
+            _logger?.LogWarning(ex, "MusicBrainz did not answer the search of similar names");
+            return Array.Empty<MusicArtistBase>();
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyDictionary<string, long>> GetArtistListeners(IReadOnlyCollection<string> mbids, bool cachedOnly = false)
+    {
+        var source = _musicServiceClients.OfType<IArtistListenersSource>().FirstOrDefault();
+        if (source == null || mbids.Count == 0)
+        {
+            return new Dictionary<string, long>();
+        }
+
+        using var timeout = new CancellationTokenSource(ListenersTimeout);
+        try
+        {
+            return await source.GetArtistListeners(mbids, cachedOnly, timeout.Token);
+        }
+        catch (Exception ex)
+        {
+            // The search goes on in the order of MusicBrainz: the listeners only sort artists with the same name.
+            _logger?.LogWarning(ex, "ListenBrainz did not answer the listeners of {Count} artists", mbids.Count);
+            return await source.GetArtistListeners(mbids, cachedOnly: true);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<string?> SuggestSpelling(string text)
+    {
+        var source = _musicServiceClients.OfType<ISpellingSuggestionSource>().FirstOrDefault();
+        if (source == null || string.IsNullOrWhiteSpace(text))
+        {
+            return null;
+        }
+
+        try
+        {
+            return await source.SuggestSpelling(text);
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogWarning(ex, "Wikipedia did not answer the spelling suggestion");
             return null;
         }
     }

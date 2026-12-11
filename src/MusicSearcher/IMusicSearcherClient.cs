@@ -22,6 +22,26 @@ public interface IMusicSearcherClient : IDisposable
     /// <exception cref="MusicServiceUnavailableException">MusicBrainz did not answer, and Wikidata did not either.</exception>
     Task<IEnumerable<MusicArtistBase>> SearchArtistsByName(string name, ScoreType scoreType = ScoreType.MusicBrainz, int limit = 5, int offset = 0);
 
+    /// <summary>
+    /// Artists of MusicBrainz whose names are close to the text, one typo per word allowed ("metalika" → Metallica), best
+    /// first: the last turn of a search that found no close artist (#49). Empty when nothing is found or MusicBrainz does
+    /// not answer (logged as a warning): the user then sees what the first search found.
+    /// </summary>
+    Task<IReadOnlyList<MusicArtistBase>> SearchArtistsBySimilarName(string name, int limit);
+
+    /// <summary>
+    /// Listeners of the artists by MBID from ListenBrainz (#49); an artist it does not know is left out. Empty without
+    /// ListenBrainz in the settings. When ListenBrainz does not answer in time: what is in its cache, and a warning.
+    /// <paramref name="cachedOnly"/> asks no service: for the inline search, which runs on every typed letter.
+    /// </summary>
+    Task<IReadOnlyDictionary<string, long>> GetArtistListeners(IReadOnlyCollection<string> mbids, bool cachedOnly = false);
+
+    /// <summary>
+    /// The corrected spelling of the text from the Wikipedia search ("metalika" → "metallica", #49); null when there is
+    /// none or Wikipedia does not answer (logged as a warning).
+    /// </summary>
+    Task<string?> SuggestSpelling(string text);
+
     Task<MusicTrackBase> SearchTrack(string artistName, string trackName);
 
     /// <summary>

@@ -543,6 +543,223 @@ public class MusicSearcherClientTest
         AssertLogged(LogLevel.Warning, 1, $"ListenBrainz did not answer the top tracks of [{Mbid}]");
     }
 
+    [Fact]
+    public async Task SearchArtistsByName_TextWithQuerySyntax_EscapedWordsNotAPhrase()
+    {
+        // Arrange (#49): a phrase in quotes found nothing for "Metallica One".
+        var handler = new FakeHttpMessageHandler(SearchAnswer);
+        var client = CreateClient(handler);
+
+        // Act
+        await client.SearchArtistsByName($"AC/DC NOT {UniqueName()}", limit: 5, offset: 25);
+
+        // Assert
+        var query = Query(handler);
+        query["query"].ShouldStartWith(@"AC\/DC not test\-");
+        (query["limit"], query["offset"]).ShouldBe(("5", "25"));
+    }
+
+    [Fact]
+    public async Task SearchArtistsByName_ArtistWithAliases_AliasesOfMusicBrainz()
+    {
+        // Arrange
+        var handler = new FakeHttpMessageHandler(() => SearchAnswer("""
+            [{"sort-name":"Kino","name":"Kino","locale":null,"type":"Search hint","primary":null},
+             {"sort-name":"Кино","name":"Kino","locale":"en","type":"Artist name","primary":true},
+             {"sort-name":"Jay‐Z","name":"Jay‐Z","locale":null,"type":null,"primary":null},
+             {"sort-name":"","name":"","locale":null,"type":null,"primary":null}]
+            """));
+        var client = CreateClient(handler);
+
+        // Act
+        var result = await client.SearchArtistsByName(UniqueName());
+
+        // Assert: the MusicBrainz hyphen as the one people type, each name once.
+        result.Single().Aliases.ShouldBe(new[] { "Kino", "Jay-Z" });
+    }
+
+    [Fact]
+    public async Task SearchArtistsBySimilarName_Text_EveryWordWithOneTypo()
+    {
+        // Arrange
+        var handler = new FakeHttpMessageHandler(SearchAnswer);
+        var client = CreateClient(handler);
+        var name = UniqueName();
+
+        // Act
+        var result = await client.SearchArtistsBySimilarName($"metalika {name}", 10);
+
+        // Assert
+        result.Select(x => (x.MBID, x.Name)).ShouldBe(new (string?, string?)[] { (Mbid, Artist) });
+        var query = Query(handler);
+        query["query"].ShouldBe($@"metalika~1 AND {name.Replace("-", @"\-")}~1");
+        query["limit"].ShouldBe("10");
+    }
+
+    [Fact]
+    public async Task SearchArtistsBySimilarName_MusicBrainzFails_EmptyAndWarningWithoutTheText()
+    {
+        // Arrange: the user then sees what the first search found.
+        var handler = Busy();
+        var client = CreateClient(handler);
+
+        // Act
+        var result = await client.SearchArtistsBySimilarName(UniqueName(), 25);
+
+        // Assert
+        result.ShouldBeEmpty();
+        handler.Calls.ShouldBe(1);
+        AssertLogged(LogLevel.Warning, 1, "MusicBrainz did not answer the search of similar names");
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    public async Task SearchArtistsBySimilarName_EmptyName_EmptyWithoutRequest(string name)
+    {
+        // Arrange
+        var handler = new FakeHttpMessageHandler(() => throw new InvalidOperationException("No request expected"));
+
+        // Act
+        var result = await CreateClient(handler).SearchArtistsBySimilarName(name, 25);
+
+        // Assert
+        result.ShouldBeEmpty();
+        handler.Calls.ShouldBe(0);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task GetArtistListeners_Source_ItsListenersWithATimeLimit(bool cachedOnly)
+    {
+        // Arrange
+        var source = CreateListenersSource();
+        var listeners = new Dictionary<string, long> { [Mbid] = 436672 };
+        var token = CancellationToken.None;
+        A.CallTo(() => ((IArtistListenersSource)source).GetArtistListeners(A<IReadOnlyCollection<string>>._, cachedOnly, A<CancellationToken>._))
+            .ReturnsLazily(call =>
+            {
+                token = call.GetArgument<CancellationToken>(2);
+                return Task.FromResult<IReadOnlyDictionary<string, long>>(listeners);
+            });
+        var client = CreateClient(source);
+
+        // Act
+        var result = await client.GetArtistListeners(new[] { Mbid }, cachedOnly);
+
+        // Assert
+        result.ShouldBeSameAs(listeners);
+        token.CanBeCanceled.ShouldBeTrue();
+        A.CallTo(() => ((IArtistListenersSource)source).GetArtistListeners(A<IReadOnlyCollection<string>>.That.IsSameSequenceAs(Mbid), cachedOnly, A<CancellationToken>._))
+            .MustHaveHappenedOnceExactly();
+    }
+
+    [Fact]
+    public async Task GetArtistListeners_SourceFails_WhatIsInItsCacheAndWarning()
+    {
+        // Arrange: the search goes on in the order of MusicBrainz.
+        var source = CreateListenersSource();
+        var cached = new Dictionary<string, long> { [Mbid] = 436672 };
+        A.CallTo(() => ((IArtistListenersSource)source).GetArtistListeners(A<IReadOnlyCollection<string>>._, false, A<CancellationToken>._))
+            .ThrowsAsync(new TaskCanceledException("timeout"));
+        A.CallTo(() => ((IArtistListenersSource)source).GetArtistListeners(A<IReadOnlyCollection<string>>._, true, A<CancellationToken>._))
+            .Returns(cached);
+        var client = CreateClient(source);
+
+        // Act
+        var result = await client.GetArtistListeners(new[] { Mbid, "00000000-0000-0000-0000-000000000002" });
+
+        // Assert
+        result.ShouldBeSameAs(cached);
+        AssertLogged(LogLevel.Warning, 1, "ListenBrainz did not answer the listeners of 2 artists");
+    }
+
+    [Fact]
+    public async Task GetArtistListeners_NoSourceOrNoMbids_EmptyWithoutCalls()
+    {
+        // Arrange
+        var source = CreateListenersSource();
+
+        // Act
+        var withoutSource = await CreateClient(CreateWikipedia()).GetArtistListeners(new[] { Mbid });
+        var withoutMbids = await CreateClient(source).GetArtistListeners(Array.Empty<string>());
+
+        // Assert
+        withoutSource.ShouldBeEmpty();
+        withoutMbids.ShouldBeEmpty();
+        A.CallTo(() => ((IArtistListenersSource)source).GetArtistListeners(A<IReadOnlyCollection<string>>._, A<bool>._, A<CancellationToken>._)).MustNotHaveHappened();
+    }
+
+    [Fact]
+    public async Task SuggestSpelling_Source_ItsSuggestion()
+    {
+        // Arrange
+        var source = CreateSpellingSource();
+        A.CallTo(() => ((ISpellingSuggestionSource)source).SuggestSpelling("metalika")).Returns("metallica");
+
+        // Act
+        var result = await CreateClient(source).SuggestSpelling("metalika");
+
+        // Assert
+        result.ShouldBe("metallica");
+    }
+
+    [Fact]
+    public async Task SuggestSpelling_SourceFails_NullAndWarning()
+    {
+        // Arrange
+        var source = CreateSpellingSource();
+        A.CallTo(() => ((ISpellingSuggestionSource)source).SuggestSpelling(A<string>._)).ThrowsAsync(new TimeoutException("5 s"));
+
+        // Act
+        var result = await CreateClient(source).SuggestSpelling("metalika");
+
+        // Assert
+        result.ShouldBeNull();
+        AssertLogged(LogLevel.Warning, 1, "Wikipedia did not answer the spelling suggestion");
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    public async Task SuggestSpelling_NoText_NullWithoutCalls(string text)
+    {
+        // Arrange
+        var source = CreateSpellingSource();
+
+        // Act
+        var result = await CreateClient(source).SuggestSpelling(text);
+
+        // Assert
+        result.ShouldBeNull();
+        A.CallTo(() => ((ISpellingSuggestionSource)source).SuggestSpelling(A<string>._)).MustNotHaveHappened();
+    }
+
+    private static IMusicServiceClient CreateListenersSource()
+    {
+        var source = A.Fake<IMusicServiceClient>(options => options.Implements<IArtistListenersSource>());
+        A.CallTo(() => source.MusicServiceType).Returns(MusicServiceType.ListenBrainz);
+        A.CallTo(() => source.GetAvailableSearch()).Returns(AvailableSearchType.None);
+        return source;
+    }
+
+    private static IMusicServiceClient CreateSpellingSource()
+    {
+        var source = A.Fake<IMusicServiceClient>(options => options.Implements<ISpellingSuggestionSource>());
+        A.CallTo(() => source.MusicServiceType).Returns(MusicServiceType.Wikipedia);
+        A.CallTo(() => source.GetAvailableSearch()).Returns(AvailableSearchType.MBID);
+        return source;
+    }
+
+    /// <summary>
+    /// The parameters of the last MusicBrainz request, decoded.
+    /// </summary>
+    private static System.Collections.Specialized.NameValueCollection Query(FakeHttpMessageHandler handler)
+    {
+        return System.Web.HttpUtility.ParseQueryString(handler.LastRequest!.RequestUri!.Query);
+    }
+
     private static FakeHttpMessageHandler Busy() => new(() => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
 
     /// <summary>
@@ -597,9 +814,11 @@ public class MusicSearcherClientTest
     /// <summary>
     /// A MusicBrainz artist search with one artist, in the JSON the client asks for.
     /// </summary>
-    private static HttpResponseMessage SearchAnswer()
+    private static HttpResponseMessage SearchAnswer() => SearchAnswer(aliases: "[]");
+
+    private static HttpResponseMessage SearchAnswer(string aliases)
     {
-        var json = $$"""{"created":"2026-11-21T00:00:00.000Z","count":1,"offset":0,"artists":[{"id":"{{Mbid}}","type":"Group","score":100,"name":"{{Artist}}","sort-name":"{{Artist}}","country":"US"}]}""";
+        var json = $$"""{"created":"2026-11-21T00:00:00.000Z","count":1,"offset":0,"artists":[{"id":"{{Mbid}}","type":"Group","score":100,"name":"{{Artist}}","sort-name":"{{Artist}}","country":"US","aliases":{{aliases}}}]}""";
         return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json") };
     }
 

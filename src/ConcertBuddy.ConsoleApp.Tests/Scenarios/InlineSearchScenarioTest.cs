@@ -10,6 +10,7 @@ using MusicSearcher.Model;
 using MusicSearcher.Model.Abstract;
 using MusicSearcher.MusicBrainz;
 using MusicSearcher.MusicService;
+using MusicSearcher.Search;
 using Shouldly;
 using System.Text.Json.Nodes;
 
@@ -30,7 +31,7 @@ public class InlineSearchScenarioTest : BotHostTestBase
     public async Task InlineQuery_ArtistName_LightCardsFromTheSearchAlone()
     {
         // Arrange: an artist without an MBID cannot be opened later, so it is no result.
-        A.CallTo(() => _music.SearchArtistsByName("metallica", A<ScoreType>._, 5, 0))
+        A.CallTo(() => _music.SearchArtistsByName("metallica", A<ScoreType>._, ArtistSearch.Window, 0))
             .Returns(new MusicArtistBase[] { TestArtist.Metallica(), new TestArtist { NameValue = "No id" }, TestArtist.Namesake(2) });
         var telegram = new FakeTelegram(CreateInlineUpdate(1, " metallica "));
 
@@ -83,7 +84,7 @@ public class InlineSearchScenarioTest : BotHostTestBase
     public async Task InlineQuery_TwoLetters_Searches()
     {
         // Arrange
-        A.CallTo(() => _music.SearchArtistsByName("U2", A<ScoreType>._, 5, 0)).Returns(new MusicArtistBase[] { TestArtist.Numbered(2) });
+        A.CallTo(() => _music.SearchArtistsByName("U2", A<ScoreType>._, ArtistSearch.Window, 0)).Returns(new MusicArtistBase[] { TestArtist.Numbered(2) });
         var telegram = new FakeTelegram(CreateInlineUpdate(1, "U2"));
 
         // Act
@@ -97,7 +98,7 @@ public class InlineSearchScenarioTest : BotHostTestBase
     public async Task InlineQuery_NothingFound_NoResultsCached()
     {
         // Arrange
-        A.CallTo(() => _music.SearchArtistsByName("qwzx", A<ScoreType>._, 5, 0)).Returns(Array.Empty<MusicArtistBase>());
+        A.CallTo(() => _music.SearchArtistsByName("qwzx", A<ScoreType>._, ArtistSearch.Window, 0)).Returns(Array.Empty<MusicArtistBase>());
         var telegram = new FakeTelegram(CreateInlineUpdate(1, "qwzx"));
 
         // Act
@@ -111,10 +112,29 @@ public class InlineSearchScenarioTest : BotHostTestBase
     }
 
     [Fact]
+    public async Task InlineQuery_NoArtistClose_NoOtherSpellingsAndListenersFromTheCache()
+    {
+        // Arrange (#49): a query comes with every typed letter, so it asks no service more than the search.
+        A.CallTo(() => _music.SearchArtistsByName("ьуефддшсф", A<ScoreType>._, ArtistSearch.Window, 0)).Returns(new MusicArtistBase[] { TestArtist.Numbered(2) });
+        var telegram = new FakeTelegram(CreateInlineUpdate(1, "ьуефддшсф"));
+
+        // Act
+        await RunUntilHandled(telegram, 1);
+
+        // Assert
+        telegram.RequestsOf("answerInlineQuery").Single()["results"]!.AsArray().Count.ShouldBe(1);
+        A.CallTo(() => _music.SearchArtistsByName(A<string>._, A<ScoreType>._, A<int>._, A<int>._)).MustHaveHappenedOnceExactly();
+        A.CallTo(() => _music.SuggestSpelling(A<string>._)).MustNotHaveHappened();
+        A.CallTo(() => _music.SearchArtistsBySimilarName(A<string>._, A<int>._)).MustNotHaveHappened();
+        A.CallTo(() => _music.GetArtistListeners(A<IReadOnlyCollection<string>>._, false)).MustNotHaveHappened();
+        A.CallTo(() => _music.GetArtistListeners(A<IReadOnlyCollection<string>>._, true)).MustHaveHappenedOnceExactly();
+    }
+
+    [Fact]
     public async Task InlineQuery_MusicBrainzAndWikidataDown_NoResultsNotCached()
     {
         // Arrange
-        A.CallTo(() => _music.SearchArtistsByName("metallica", A<ScoreType>._, 5, 0))
+        A.CallTo(() => _music.SearchArtistsByName("metallica", A<ScoreType>._, ArtistSearch.Window, 0))
             .ThrowsAsync(new MusicServiceUnavailableException("MusicBrainz", new HttpRequestException("503")));
         var telegram = new FakeTelegram(CreateInlineUpdate(1, "metallica"));
 

@@ -2,6 +2,7 @@ using ConcertBuddy.ConsoleApp.TelegramBot.Command.Abstract;
 using ConcertBuddy.ConsoleApp.TelegramBot.Screens;
 using MusicSearcher;
 using MusicSearcher.Model.Abstract;
+using MusicSearcher.Search;
 using Telegram.Bot;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.Enums;
@@ -28,11 +29,13 @@ public class InlineSearchCommand : AbstractCommand<bool, InlineQuery>
     public const int CacheSeconds = 300;
 
     private readonly ArtistScreens _screens;
+    private readonly ArtistSearch _search;
 
-    public InlineSearchCommand(IMusicSearcherClient musicSearcherClient, ITelegramBotClient telegramBotClient, ArtistScreens screens, InlineQuery data)
+    public InlineSearchCommand(IMusicSearcherClient musicSearcherClient, ITelegramBotClient telegramBotClient, ArtistScreens screens, ArtistSearch search, InlineQuery data)
         : base(musicSearcherClient, telegramBotClient, data)
     {
         _screens = screens;
+        _search = search;
     }
 
     public override async Task<bool> ExecuteAsync()
@@ -48,7 +51,8 @@ public class InlineSearchCommand : AbstractCommand<bool, InlineQuery>
         List<MusicArtistBase> artists;
         try
         {
-            artists = (await MusicSearcherClient.SearchArtistsByName(text, limit: SearchScreens.PageSize)).ToList();
+            // The order of the bot search (#49), with the listeners in the cache only: a query comes with every letter.
+            artists = (await _search.SearchAsync(text, 0, SearchScreens.PageSize, ArtistSearchMode.Inline)).Artists.ToList();
         }
         catch (MusicServiceUnavailableException)
         {

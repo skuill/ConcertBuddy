@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging;
 using MusicSearcher;
 using MusicSearcher.Model.Abstract;
 using MusicSearcher.MusicBrainz;
+using MusicSearcher.Search;
 using Shouldly;
 using System.Net;
 
@@ -50,7 +51,7 @@ public class InfoScenarioTest : BotHostTestBase
     public async Task Search_CommandOrText_SearchesTheNameWithoutTheCommand(string text)
     {
         // Arrange
-        A.CallTo(() => _music.SearchArtistsByName("Linkin Park", A<ScoreType>._, 5, 0)).Returns(new MusicArtistBase[] { TestArtist.Metallica() });
+        A.CallTo(() => _music.SearchArtistsByName("Linkin Park", A<ScoreType>._, ArtistSearch.Window, 0)).Returns(new MusicArtistBase[] { TestArtist.Metallica() });
         var telegram = new FakeTelegram(CreateTextUpdate(1, text));
 
         // Act

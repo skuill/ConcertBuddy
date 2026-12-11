@@ -9,6 +9,7 @@ using MusicSearcher.Model;
 using MusicSearcher.Model.Abstract;
 using MusicSearcher.MusicBrainz;
 using MusicSearcher.MusicService;
+using MusicSearcher.Search;
 using Shouldly;
 using System.Net;
 using System.Text.Json.Nodes;
@@ -110,7 +111,7 @@ public class SearchScenarioTest : BotHostTestBase
     public async Task Search_MusicBrainzDownThenTryAgain_ListInTheSameMessage()
     {
         // Arrange: MusicBrainz fails once, then answers.
-        A.CallTo(() => _music.SearchArtistsByName("Metallica", A<ScoreType>._, 5, 0))
+        A.CallTo(() => _music.SearchArtistsByName("Metallica", A<ScoreType>._, ArtistSearch.Window, 0))
             .ThrowsAsync(new MusicServiceUnavailableException("MusicBrainz", new HttpRequestException("503"))).Once()
             .Then.Returns(new MusicArtistBase[] { TestArtist.Metallica(), TestArtist.Namesake(2) });
         var telegram = new FakeTelegram(CreateTextUpdate(1, "Metallica"));
@@ -172,7 +173,7 @@ public class SearchScenarioTest : BotHostTestBase
     public async Task Search_PageTurn_ListReplacedAtOnceWithoutSearching(string data)
     {
         // Arrange: "Searching…" between two lists made the message blink (found on the dev bot).
-        A.CallTo(() => _music.SearchArtistsByName("Metallica", A<ScoreType>._, 5, A<int>._)).Returns(new MusicArtistBase[] { TestArtist.Metallica() });
+        ArtistsFor("Metallica", TestArtist.Metallica(), TestArtist.Numbered(2), TestArtist.Numbered(3), TestArtist.Numbered(4), TestArtist.Numbered(5), TestArtist.Numbered(6));
         var telegram = new FakeTelegram(CreateCallbackUpdate(1, data));
 
         // Act
@@ -211,7 +212,7 @@ public class SearchScenarioTest : BotHostTestBase
 
         // Assert
         telegram.RequestsOf("sendMessage").Single()["text"]!.GetValue<string>().ShouldBe($"🔍 Searching for <b>{shortened}</b>…");
-        A.CallTo(() => _music.SearchArtistsByName(shortened, A<ScoreType>._, 5, 0)).MustHaveHappenedOnceExactly();
+        A.CallTo(() => _music.SearchArtistsByName(shortened, A<ScoreType>._, ArtistSearch.Window, 0)).MustHaveHappenedOnceExactly();
     }
 
     [Fact]
@@ -290,12 +291,11 @@ public class SearchScenarioTest : BotHostTestBase
     public async Task Button_SameScreenAgain_NotModifiedIsNotAnError()
     {
         // Arrange: a second tap on a page that is already shown.
-        ArtistsFor("Metallica", TestArtist.Metallica());
+        ArtistsFor("Metallica", TestArtist.Metallica(), TestArtist.Numbered(2), TestArtist.Numbered(3), TestArtist.Numbered(4), TestArtist.Numbered(5), TestArtist.Numbered(6));
         var telegram = new FakeTelegram(CreateCallbackUpdate(1, "s|5|Metallica"))
         {
             EditResponse = () => FakeTelegram.Json(HttpStatusCode.BadRequest, """{"ok":false,"error_code":400,"description":"Bad Request: message is not modified: specified new message content and reply markup are exactly the same"}"""),
         };
-        A.CallTo(() => _music.SearchArtistsByName("Metallica", A<ScoreType>._, 5, 5)).Returns(new MusicArtistBase[] { TestArtist.Numbered(6) });
 
         // Act
         await RunUntilHandled(telegram, 1);
@@ -340,7 +340,7 @@ public class SearchScenarioTest : BotHostTestBase
 
     private void ArtistsFor(string text, params MusicArtistBase[] artists)
     {
-        A.CallTo(() => _music.SearchArtistsByName(text, A<ScoreType>._, 5, 0)).Returns(artists);
+        A.CallTo(() => _music.SearchArtistsByName(text, A<ScoreType>._, ArtistSearch.Window, 0)).Returns(artists);
     }
 
     private async Task RunUntilHandled(FakeTelegram telegram, int updates)

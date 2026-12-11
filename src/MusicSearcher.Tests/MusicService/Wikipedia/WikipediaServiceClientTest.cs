@@ -225,6 +225,69 @@ public class WikipediaServiceClientTest
         client.GetAvailableSearch().ShouldBe(MusicSearcher.Model.AvailableSearchType.MBID);
     }
 
+    [Fact]
+    public async Task SuggestSpelling_TheSameTextAgain_FromTheCacheForADay()
+    {
+        // Arrange
+        A.CallTo(() => _api.SuggestSpellingAsync("metalika", A<CancellationToken>._)).Returns("metallica");
+        var client = CreateClient();
+
+        // Act
+        var first = await client.SuggestSpelling("metalika");
+        _time.Advance(WikipediaServiceClient.CacheLifetime - TimeSpan.FromSeconds(1));
+        var cached = await client.SuggestSpelling("metalika");
+        _time.Advance(TimeSpan.FromSeconds(2));
+        await client.SuggestSpelling("metalika");
+
+        // Assert
+        (first, cached).ShouldBe(("metallica", "metallica"));
+        A.CallTo(() => _api.SuggestSpellingAsync("metalika", A<CancellationToken>._)).MustHaveHappenedTwiceExactly();
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("METALLICA")]
+    public async Task SuggestSpelling_NoneOrTheTextItself_NullAndCached(string? suggestion)
+    {
+        // Arrange
+        A.CallTo(() => _api.SuggestSpellingAsync("Metallica", A<CancellationToken>._)).Returns(suggestion);
+        var client = CreateClient();
+
+        // Act
+        var first = await client.SuggestSpelling("Metallica");
+        var second = await client.SuggestSpelling("Metallica");
+
+        // Assert
+        (first, second).ShouldBe(((string?)null, (string?)null));
+        A.CallTo(() => _api.SuggestSpellingAsync(A<string>._, A<CancellationToken>._)).MustHaveHappenedOnceExactly();
+    }
+
+    [Fact]
+    public async Task SuggestSpelling_NoAnswerInTime_TimeoutAndNotCached()
+    {
+        // Arrange
+        A.CallTo(() => _api.SuggestSpellingAsync("metalika", A<CancellationToken>._))
+            .ReturnsLazily(call => WaitForSuggestion(call.GetArgument<CancellationToken>(1))).Once()
+            .Then.Returns("metallica");
+        var client = CreateClient();
+
+        // Act
+        var call = client.SuggestSpelling("metalika");
+        _time.Advance(Timeout);
+        var exception = await Should.ThrowAsync<TimeoutException>(() => call.WaitAsync(SafetyTimeout));
+        var again = await client.SuggestSpelling("metalika");
+
+        // Assert
+        exception.Message.ShouldBe("Wikipedia did not answer the spelling suggestion in 5 s.");
+        again.ShouldBe("metallica");
+    }
+
+    private static async Task<string?> WaitForSuggestion(CancellationToken cancellationToken)
+    {
+        await Task.Delay(System.Threading.Timeout.Infinite, cancellationToken);
+        return null;
+    }
+
     private void GivenItem(IReadOnlyDictionary<string, string> articles)
     {
         A.CallTo(() => _api.SearchEntitiesAsync(MbidQuery, 1, 0, A<CancellationToken>._)).Returns(new[] { "Q15920" });

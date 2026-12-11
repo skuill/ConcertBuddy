@@ -20,6 +20,12 @@ public abstract class MusicArtistBase : IMusicArtist
     public virtual string? Description => null;
 
     /// <summary>
+    /// Other names of the artist from MusicBrainz: spellings in other scripts ("Kino" for Кино), short names, common
+    /// misspellings. The search compares the typed text with them too (#49).
+    /// </summary>
+    public virtual IReadOnlyList<string> Aliases => Array.Empty<string>();
+
+    /// <summary>
     /// Areas are geographic regions or settlements.
     /// </summary>
     public abstract string? Area { get; }

@@ -25,7 +25,9 @@ They call the real services, so run them by hand when a client library changes:
 dotnet test src/MusicSearcher.ContractTests
 ```
 
-The MusicBrainz, Wikidata and Wikipedia tests need no keys. The ListenBrainz test is skipped without a token. Set it as a user secret:
+The MusicBrainz, Wikidata and Wikipedia tests need no keys. The ListenBrainz test is skipped without a token.
+
+`ArtistSearchContractTest` is the test set of the artist search (#49) against the real services: texts with typos, extra words, the other layout and a Cyrillic typo, each with the artist that must come first and the turn that found it. Run it after a change of `ArtistRanking` or `SearchQuery`. The ranking itself is checked without network in `ArtistRankingTest`, on the artists and listeners of the live check. Set it as a user secret:
 
 ```
 dotnet user-secrets set ListenBrainzToken "<token>" --project src/MusicSearcher.ContractTests
@@ -33,7 +35,7 @@ dotnet user-secrets set ListenBrainzToken "<token>" --project src/MusicSearcher.
 
 or as the environment variable `CONCERTBUDDY_ListenBrainzToken`.
 
-On Windows the ListenBrainz test is skipped with a note even with the token: ListenBrainz shows .NET on Windows a browser check page instead of the API. The bot in its Linux image gets the data, so check the top tracks on the dev bot in Docker.
+On Windows the ListenBrainz tests are skipped with a note even with the token: ListenBrainz shows .NET on Windows a browser check page instead of the API. The bot in its Linux image gets the data, so check the top tracks and the order of namesakes ("Nirvana", "Bush") on the dev bot in Docker. The dev settings may have no token: pass it to the container as `-e Configuration__ListenBrainzToken` from an environment variable, so it is not on the command line.
 
 MusicBrainz allows about 1 request per second and may answer `503` when it is busy, so a single failed test can be a temporary problem of the service.
 

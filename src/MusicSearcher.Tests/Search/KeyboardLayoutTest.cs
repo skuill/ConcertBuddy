@@ -1,7 +1,7 @@
-using ConcertBuddy.ConsoleApp.Search;
+using MusicSearcher.Search;
 using Shouldly;
 
-namespace ConcertBuddy.ConsoleApp.Tests.Search;
+namespace MusicSearcher.Tests.Search;
 
 public class KeyboardLayoutTest
 {
