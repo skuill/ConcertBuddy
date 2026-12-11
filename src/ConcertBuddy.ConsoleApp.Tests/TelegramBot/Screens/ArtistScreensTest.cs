@@ -162,6 +162,65 @@ public class ArtistScreensTest
     }
 
     [Fact]
+    public async Task PostedCardAsync_FromThePrivateList_CardWithoutTheWayBackToTheSearch()
+    {
+        // Arrange (#14): the search was seen only by the one who asked, the card goes to everyone.
+        Returns(new MusicArtist(TestArtist.Metallica()));
+
+        // Act
+        var result = await CreateScreens(topTracks: false).PostedCardAsync(Mbid, 5, "metallica");
+
+        // Assert
+        result.Result.ShouldBe(CommandResult.Found);
+        ScreenDump.Of(result.Screen).ShouldBe($"""
+            🇺🇸 <b>Metallica</b>
+            Group · United States · 1981 -
+            ---
+            📝 Setlists → l|{Mbid}|1 [Primary] | 📅 Upcoming → u|{Mbid}
+            ❌ → /delete
+            preview: none
+            """.ReplaceLineEndings("\n"));
+    }
+
+    [Fact]
+    public async Task PostedCardAsync_MusicBrainzDown_TryAgainChoosesTheArtistAgain()
+    {
+        // Arrange: the busy screen stays in the private list; its Try again must post the card once it loads.
+        A.CallTo(() => _music.SearchArtistByMBID(Mbid)).ThrowsAsync(new MusicServiceUnavailableException("MusicBrainz", new TimeoutException()));
+
+        // Act
+        var result = await CreateScreens(topTracks: false).PostedCardAsync(Mbid, 5, "metallica");
+
+        // Assert
+        result.Result.ShouldBe(CommandResult.Unavailable);
+        ScreenDump.Of(result.Screen).ShouldBe($"""
+            ⚠️ MusicBrainz is busy or down right now. It is not your query: try again in a minute.
+            ---
+            🔄 Try again → c|{Mbid}|5|metallica [Primary] | ❌ → /delete
+            preview: none
+            """.ReplaceLineEndings("\n"));
+    }
+
+    [Fact]
+    public async Task PostedCardAsync_MusicBrainzHasNoSuchArtist_NotFoundWithResultsOfThePrivateList()
+    {
+        // Arrange
+        Returns(new MusicArtist());
+
+        // Act
+        var result = await CreateScreens(topTracks: false).PostedCardAsync(Mbid, 5, "metallica");
+
+        // Assert
+        result.Result.ShouldBe(CommandResult.NotFound);
+        ScreenDump.Of(result.Screen).ShouldBe("""
+            🤷 MusicBrainz does not have this artist any more. Try the search again.
+            ---
+            ⬅️ Results → s|5|metallica | ❌ → /delete
+            preview: none
+            """.ReplaceLineEndings("\n"));
+    }
+
+    [Fact]
     public async Task CardAsync_MusicBrainzDown_TryAgainTheSameCard()
     {
         // Arrange

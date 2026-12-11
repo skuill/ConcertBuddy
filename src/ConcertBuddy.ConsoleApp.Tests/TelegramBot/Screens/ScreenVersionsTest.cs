@@ -7,6 +7,9 @@ public class ScreenVersionsTest
 {
     private const long ChatId = 10;
     private const int MessageId = 100;
+    private const long ReceiverId = 42;
+
+    private static readonly ScreenMessage Message = new(ChatId, MessageId);
 
     private readonly ScreenVersions _versions = new();
 
@@ -14,44 +17,47 @@ public class ScreenVersionsTest
     public void Begin_NewerTapOnTheMessage_OnlyTheNewerIsLatest()
     {
         // Arrange
-        var older = _versions.Begin(ChatId, MessageId);
+        var older = _versions.Begin(Message);
 
         // Act
-        var newer = _versions.Begin(ChatId, MessageId);
+        var newer = _versions.Begin(Message);
 
         // Assert
-        _versions.IsLatest(ChatId, MessageId, older).ShouldBeFalse();
-        _versions.IsLatest(ChatId, MessageId, newer).ShouldBeTrue();
+        _versions.IsLatest(Message, older).ShouldBeFalse();
+        _versions.IsLatest(Message, newer).ShouldBeTrue();
     }
 
     [Theory]
-    [InlineData(ChatId, MessageId + 1)]
-    [InlineData(ChatId + 1, MessageId)]
-    public void Begin_TapOnAnotherMessage_BothAreLatest(long otherChatId, int otherMessageId)
+    [InlineData(ChatId, MessageId + 1, null)]
+    [InlineData(ChatId + 1, MessageId, null)]
+    // An ephemeral message has its own ids inside the chat (#14): the same number is another message.
+    [InlineData(ChatId, MessageId, ReceiverId)]
+    public void Begin_TapOnAnotherMessage_BothAreLatest(long otherChatId, int otherMessageId, long? otherReceiverId)
     {
         // Arrange
-        var first = _versions.Begin(ChatId, MessageId);
+        var other = new ScreenMessage(otherChatId, otherMessageId, otherReceiverId);
+        var first = _versions.Begin(Message);
 
         // Act
-        var other = _versions.Begin(otherChatId, otherMessageId);
+        var otherVersion = _versions.Begin(other);
 
         // Assert
-        _versions.IsLatest(ChatId, MessageId, first).ShouldBeTrue();
-        _versions.IsLatest(otherChatId, otherMessageId, other).ShouldBeTrue();
+        _versions.IsLatest(Message, first).ShouldBeTrue();
+        _versions.IsLatest(other, otherVersion).ShouldBeTrue();
     }
 
     [Fact]
     public void End_OlderTapEndsFirst_NewerStaysLatestAndTheMessageIsKept()
     {
         // Arrange
-        var older = _versions.Begin(ChatId, MessageId);
-        var newer = _versions.Begin(ChatId, MessageId);
+        var older = _versions.Begin(Message);
+        var newer = _versions.Begin(Message);
 
         // Act
-        _versions.End(ChatId, MessageId, older);
+        _versions.End(Message, older);
 
         // Assert
-        _versions.IsLatest(ChatId, MessageId, newer).ShouldBeTrue();
+        _versions.IsLatest(Message, newer).ShouldBeTrue();
         _versions.Count.ShouldBe(1);
     }
 
@@ -59,13 +65,13 @@ public class ScreenVersionsTest
     public void End_NewerTapEndsFirst_OlderIsNotLatestAndNothingIsKept()
     {
         // Arrange
-        var older = _versions.Begin(ChatId, MessageId);
-        var newer = _versions.Begin(ChatId, MessageId);
+        var older = _versions.Begin(Message);
+        var newer = _versions.Begin(Message);
 
         // Act
-        _versions.End(ChatId, MessageId, newer);
-        var olderIsLatest = _versions.IsLatest(ChatId, MessageId, older);
-        _versions.End(ChatId, MessageId, older);
+        _versions.End(Message, newer);
+        var olderIsLatest = _versions.IsLatest(Message, older);
+        _versions.End(Message, older);
 
         // Assert
         olderIsLatest.ShouldBeFalse();

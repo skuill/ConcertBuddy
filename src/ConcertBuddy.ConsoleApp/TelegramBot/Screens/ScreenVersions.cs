@@ -9,7 +9,7 @@ namespace ConcertBuddy.ConsoleApp.TelegramBot.Screens;
 /// </summary>
 public sealed class ScreenVersions
 {
-    private readonly ConcurrentDictionary<(long ChatId, int MessageId), long> _latest = new();
+    private readonly ConcurrentDictionary<ScreenMessage, long> _latest = new();
     private long _lastVersion;
 
     /// <summary>
@@ -17,24 +17,24 @@ public sealed class ScreenVersions
     /// </summary>
     internal int Count => _latest.Count;
 
-    internal long Begin(long chatId, int messageId)
+    internal long Begin(ScreenMessage message)
     {
         var version = Interlocked.Increment(ref _lastVersion);
-        _latest[(chatId, messageId)] = version;
+        _latest[message] = version;
         return version;
     }
 
     /// <summary>
     /// False also when the message is gone from here: a newer tap started and ended in the meantime.
     /// </summary>
-    internal bool IsLatest(long chatId, int messageId, long version)
+    internal bool IsLatest(ScreenMessage message, long version)
     {
-        return _latest.TryGetValue((chatId, messageId), out var latest) && latest == version;
+        return _latest.TryGetValue(message, out var latest) && latest == version;
     }
 
-    internal void End(long chatId, int messageId, long version)
+    internal void End(ScreenMessage message, long version)
     {
         // Only the latest tap removes the message: an older one ends while the newer one still works.
-        _latest.TryRemove(new KeyValuePair<(long, int), long>((chatId, messageId), version));
+        _latest.TryRemove(new KeyValuePair<ScreenMessage, long>(message, version));
     }
 }

@@ -16,9 +16,11 @@ At the `Information` level every update gets one line:
 Handled update: Message /search in Private chat from user 3f9a1c0b7d2e4a51: Found in 812 ms
 ```
 
-It holds the update type, the command (`/start`, `/help`, `/about`, `/search`, `unknown` for any other command, the screen of a button), the chat type, a pseudonymous user key, the result (`Found`, `NotFound`, `Error`, `Unavailable` when a music service did not answer, `Outdated` for a button the bot does not know, `Superseded` when a newer tap on the same message ended first and this screen was dropped) and the duration.
+It holds the update type, the command (`/start`, `/help`, `/about`, `/search`, `unknown` for any other command, the screen of a button), the chat type, a pseudonymous user key, the result (`Found`, `NotFound`, `Error`, `Unavailable` when a music service did not answer, `Outdated` for a button the bot does not know, `Superseded` when a newer tap on the same message ended first and this screen was dropped, `Refused` for a tap on someone else's screen in a group that Telegram did not let the bot copy, or a ❌ on it) and the duration.
 
 Inline mode (#14): `InlineQuery /search` is the search by name typed after `@bot` (`NotFound` also for fewer than 2 letters), `InlineQuery /share` the Send to a chat of a setlist. `ChosenInlineResult /artist` is a sent artist card being filled in (`NotFound` when there was nothing to add, `Unavailable` when the artist did not load and the light card stayed), `ChosenInlineResult none` another sent result, such as a setlist. A chosen result has no chat: `in no chat`. `Message /artist` is the Open in ConcertBuddy link of an artist card.
+
+Groups (#14): the chat type is `Group` or `Supergroup`. `Message none` is a reply to a bot message that everyone sees (talk under a card, not a search). Two Warnings without user data: "Telegram refused the ephemeral answer to a command, posting it to the group" (for example the 15 s after the command passed) and "Telegram refused the copy of a screen for the user who tapped it" (the user got "ask your own").
 
 - What the user typed is not in this line. Search texts, artist names and song names are written at the `Debug` level only.
 - The Telegram user id is never logged. The user key is the start of HMAC-SHA256 of the id with the secret `Configuration:UserKeySecret`: the same user always gets the same key, and without the secret the key cannot be traced back to the id. Without the secret the line shows `-`.

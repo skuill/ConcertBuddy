@@ -73,14 +73,14 @@ public class PlayCommand : AbstractCommand<Message?, CallbackQuery>
         catch (MusicServiceUnavailableException exception)
         {
             Result = CommandResult.Unavailable;
-            return await _sender.SendAsync(chatId, _screens.Unavailable(exception.Service, mbid, song));
+            return await SendAsync(_screens.Unavailable(exception.Service, mbid, song));
         }
 
         if (string.IsNullOrEmpty(artist.Name))
         {
             Result = CommandResult.NotFound;
             var gone = new Screen("🤷 MusicBrainz does not have this artist any more.", new InlineKeyboardMarkup(new[] { new[] { CommonScreens.DeleteButton() } }));
-            return await _sender.SendAsync(chatId, gone);
+            return await SendAsync(gone);
         }
 
         var track = await MusicSearcherClient.SearchTrack(artist.Name, song);
@@ -89,7 +89,7 @@ public class PlayCommand : AbstractCommand<Message?, CallbackQuery>
             ? null
             : new InputMediaAudio(InputFile.FromStream(audioStream, TrackScreens.FileName(artist.Name, song))) { Title = song, Performer = artist.Name };
 
-        var sent = await _sender.SendAsync(chatId, _screens.Track(mbid, artist.Name, song, audio, lyricsHtml: null));
+        var sent = await SendAsync(_screens.Track(mbid, artist.Name, song, audio, lyricsHtml: null));
         Result = audio == null ? CommandResult.NotFound : CommandResult.Found;
 
         if (_payload.Action == CallbackActions.PlayAgain)
@@ -97,6 +97,22 @@ public class PlayCommand : AbstractCommand<Message?, CallbackQuery>
             await TryDeleteAsync(chatId, Data.Message.MessageId);
         }
         return sent;
+    }
+
+    /// <summary>
+    /// A new message under the setlist. In a group it is for everyone and owned by the one who tapped: their Lyrics
+    /// button changes it, anyone else's gets a copy (#14).
+    /// </summary>
+    private async Task<Message?> SendAsync(Screen screen)
+    {
+        var chat = Data.Message!.Chat;
+        if (!ScreenSender.IsGroup(chat))
+        {
+            return await _sender.SendAsync(chat.Id, screen);
+        }
+
+        await _sender.PostAsync(chat.Id, screen, Data.From);
+        return Data.Message;
     }
 
     private async Task<Stream?> TryDownloadAsync(string? link)

@@ -59,9 +59,11 @@ public sealed class SearchScreens
 
     /// <summary>
     /// A page of the search. A new search (not a page turn or the way back from a card) opens the card at once when one
-    /// artist has exactly the typed name, and tries the other keyboard layout when nothing is found (#94).
+    /// artist has exactly the typed name, and tries the other keyboard layout when nothing is found (#94). In a group the
+    /// card is never opened at once (<paramref name="opensCard"/> false): the user chooses from the list, and the chosen
+    /// artist is posted for everyone (#14).
     /// </summary>
-    public async Task<ScreenResult> SearchAsync(string text, int offset, bool newSearch = false)
+    public async Task<ScreenResult> SearchAsync(string text, int offset, bool newSearch = false, bool opensCard = true)
     {
         List<MusicArtistBase> artists;
         try
@@ -75,7 +77,7 @@ public sealed class SearchScreens
 
         if (artists.Count > 0)
         {
-            var match = newSearch && offset == 0 ? ConfidentMatch(text, artists) : null;
+            var match = newSearch && opensCard && offset == 0 ? ConfidentMatch(text, artists) : null;
             return match != null
                 ? await _artistScreens.CardAsync(match.MBID!, 0, text, confidentMatch: true)
                 : new ScreenResult(List(text, artists, offset), CommandResult.Found);
@@ -141,7 +143,7 @@ public sealed class SearchScreens
             {
                 InlineKeyboardButton.WithCallbackData(
                     $"{ScreenText.Flag(artist.Country)} {artist.Name} · {ScreenText.Describe(artist)}".TrimEnd(' ', '·'),
-                    _codec.Encode(CallbackActions.Artist, artist.MBID ?? string.Empty, Number(offset), text)),
+                    _codec.Encode(CallbackActions.Choose, artist.MBID ?? string.Empty, Number(offset), text)),
             })
             .ToList();
         rows.Add(Navigation(text, offset, hasNextPage: artists.Count == PageSize));

@@ -42,7 +42,8 @@ Telegram allows 64 bytes of callback data. `CallbackCodec` writes `action|arg|ar
 |---|---|---|
 | `s` | offset, text | `SearchCallbackCommand`, a page of the search |
 | `n` | offset, text | `SearchCallbackCommand`, a new search with "Searching…" first |
-| `a` | MBID, offset, text of the search (empty without a search) | `ArtistCommand` |
+| `a` | MBID, offset, text of the search (empty without a search) | `ArtistCommand`, the card; also the way back to it |
+| `c` | MBID, offset, text of the search | `ArtistCommand`, an artist chosen from the list: like `a`, but from the private list in a group the card is posted for everyone (see Groups) |
 | `b` | MBID | `BiographyCommand` |
 | `l` | MBID, screen from 1 | `SetlistsCommand` |
 | `t` | setlist id, MBID, screen of the setlists to go back to (0: back to the upcoming concerts) | `SetlistCommand` |
@@ -72,15 +73,30 @@ Data that starts with `/` belongs to the old commands; only `/delete` is left (t
 - **Open in ConcertBuddy** is `https://t.me/<bot>?start=a_<mbid>`: the bot answers "Opening the artist…" and edits it into the artist card without the way back to a search (`SharedArtistCommand`). `a_` followed by anything but an MBID in its usual form (with dashes) opens the start menu.
 - The help shows `@<bot username> Metallica` once the bot knows its username.
 
+## Groups (#14)
+
+In a group everyone sees one message and may press its buttons, and the bot gets only commands and replies to its messages (privacy mode). So the search is private and the result is for everyone. Code: `ScreenSender` (`ReplyAsync`, `PostAsync`, `MessageOfTapAsync`), `ScreenOwners`, `ScreenMessage`.
+
+- **The group menu** has the same commands as private chats, set as ephemeral (`BotCommand.IsEphemeral`): the command and the bot's answer are seen only by the sender ("Only visible to you"). The app picks up the menu with a delay; once it knows it, a command typed by hand is ephemeral too. A command that comes as a normal message (typed before that) gets its answer for everyone, owned by the sender.
+- **The ephemeral answer** replies to the command's `ephemeral_message_id`. A bot that is not an admin may send it only within 15 s of the command, so the first screen ("Searching…", the hint) goes out at once and the result is put into it with `editEphemeralMessageText` (5.6 s later worked on the dev bot). When Telegram refuses it, the answer goes to everyone (a Warning in the log).
+- **`/search` from the menu** is sent at once, without a name. The private hint asks to reply to it: a reply to the bot's ephemeral message is ephemeral too, and the bot gets it. Any other plain text in a group is a reply to a message for everyone (talk under a card) and is ignored. Start, Help and the hint say `/search` in a group instead of "send a name".
+- **The artist list** is private, its pages turn in place. In a group the card never opens at once on an exact name: the user chooses.
+- **The chosen artist** (button `c`) is posted for everyone as the card without the way back to the search, with "Asked by <first name>", and the private list is deleted. When the artist does not load, the busy screen stays in the private list and its Try again chooses again; nothing is posted.
+- **The owner:** `ScreenOwners` keeps who asked for a message posted to a group, in memory for a day after the last tap. The owner's taps change the message for everyone, and each of its screens keeps "Asked by". A track played in a group is posted the same way, owned by the one who tapped.
+- **Someone else's tap** on an owned message, or on any message for everyone after a restart: the bot sends that user an ephemeral copy in place of the message (`callback_query_id` with `replace_callback_query_message`, Bot API 10.4), and their screens go into the copy. When Telegram refuses the copy, they get the alert "Someone else asked for this. Ask your own" (`Refused`). ❌ on someone else's screen answers "Only the one who asked can remove this."; ❌ on a private message deletes it for its receiver.
+- Ephemeral messages may disappear after some time or an app restart, and Telegram does not promise the delivery of them and of their edits.
+
+What Telegram does, as seen on the dev bot, and the API facts: the comments of #14 of 2026-12-11.
+
 ## Commands and the bot profile
 
 A message that starts with `/` is a command: `/start`, `/help`, `/about`, `/search <name>` (also as `/search@bot` in groups); `/search` without a name gets a hint, any other command the help. Any other text is an artist search.
 
-On every start `BotProfile` sets the command menu (for private chats and for all groups) and the descriptions ("What can this bot do?" and the short one of the profile) from code, so they always match what the bot can do. What is set in BotFather by hand is overwritten; BotFather keeps the name, the photo and inline mode. If Telegram rejects them, one Warning is logged and the bot works on.
+On every start `BotProfile` sets the command menu (for private chats, and the same commands as ephemeral ones for all groups, see Groups) and the descriptions ("What can this bot do?" and the short one of the profile) from code, so they always match what the bot can do. What is set in BotFather by hand is overwritten; BotFather keeps the name, the photo and inline mode. If Telegram rejects them, one Warning is logged and the bot works on.
 
 ## The latest tap wins
 
-Updates are handled in parallel, and a tap that waits for MusicBrainz retries can end seconds after a newer tap on the same message. So a screen command takes the next version of its message (`ScreenVersions`, by chat and message id) before it does anything, and edits the message only while that version is still the latest: an older tap that ends later drops its screen, and the message keeps the newer one (#92). A message is kept in `ScreenVersions` only while a tap on it is in progress. New messages (a search, a track) and other messages are not affected.
+Updates are handled in parallel, and a tap that waits for MusicBrainz retries can end seconds after a newer tap on the same message. So a screen command takes the next version of its message (`ScreenVersions`, by `ScreenMessage`: chat and message id, or for an ephemeral message its own id and receiver) before it does anything, and edits the message only while that version is still the latest: an older tap that ends later drops its screen, and the message keeps the newer one (#92). A message is kept in `ScreenVersions` only while a tap on it is in progress. New messages (a search, a track) and other messages are not affected.
 
 The older tap still does its work (the music services have no cancellation here); only its screen is dropped.
 
@@ -88,7 +104,7 @@ The older tap still does its work (the music services have no cancellation here)
 
 A new search (a text message, `/search`, an example, Try again) does more than a page turn or the way back from a card (#94):
 
-- **Confident match:** when exactly one artist of the first page has the typed name (letters and digits, any case: "metallica", "METALLICA!"), the card opens at once in the search message. Its last button is "🔄 Not this artist?", which shows the list. Two artists with the name ("Nirvana") keep the list.
+- **Confident match** (not in a group, where the user always chooses): when exactly one artist of the first page has the typed name (letters and digits, any case: "metallica", "METALLICA!"), the card opens at once in the search message. Its last button is "🔄 Not this artist?", which shows the list. Two artists with the name ("Nirvana") keep the list.
 - **The other keyboard layout:** when nothing is found, the bot searches the text as typed on the other layout (`KeyboardLayout`: "ьуефддшсф" is "metallica", "rbyj" is "кино"). If that finds artists, the list says "Nothing found for X. Did you mean Y?" and its buttons go on with Y; no card opens at once, because the user did not type Y. Otherwise the usual "Nothing found".
 
 ## Loading

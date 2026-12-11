@@ -22,12 +22,16 @@ public sealed class InfoScreens
 
     public static string Version => typeof(InfoScreens).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
 
-    public Screen Start(string? firstName)
+    /// <summary>
+    /// In a group the bot sees only commands and the private replies to its private messages (#14), so the screens say
+    /// "/search" there instead of "send a name".
+    /// </summary>
+    public Screen Start(string? firstName, bool inGroup = false)
     {
         var greeting = string.IsNullOrWhiteSpace(firstName) ? "👋 Hi!" : $"👋 Hi, {ScreenText.Html(firstName)}!";
         var html = $"{greeting}\n\n"
             + "🎸 <b>ConcertBuddy</b> shows what artists play live: setlists of their concerts, every song to listen to and its lyrics.\n\n"
-            + "Send an artist or band name, or try one of these:";
+            + (inGroup ? "Search with <code>/search Metallica</code>, or try one of these:" : "Send an artist or band name, or try one of these:");
         var rows = SearchScreens.Examples
             .Select(name => InlineKeyboardButton.WithCallbackData(name, _codec.Encode(CallbackActions.NewSearch, "0", name)))
             .Chunk(2)
@@ -35,10 +39,10 @@ public sealed class InfoScreens
         return new Screen(html, new InlineKeyboardMarkup(rows));
     }
 
-    public Screen Help()
+    public Screen Help(bool inGroup = false)
     {
         var html = "❓ <b>How to use ConcertBuddy</b>\n\n"
-            + "🔍 <b>Search:</b> send an artist or band name, or <code>/search Metallica</code>.\n"
+            + (inGroup ? GroupSearchHelp : "🔍 <b>Search:</b> send an artist or band name, or <code>/search Metallica</code>.\n")
             + "📝 <b>Setlists:</b> open the artist, then Setlists, then a concert.\n"
             + "🎧 <b>Listen:</b> tap a song in a setlist or in Top tracks.\n"
             + "🎼 <b>Lyrics:</b> under every track.\n"
@@ -73,11 +77,19 @@ public sealed class InfoScreens
     }
 
     /// <summary>
-    /// "/search" without a name.
+    /// The search line of the help in a group: the search is private, the chosen artist is not (#14).
     /// </summary>
-    public static Screen SearchHint()
+    public const string GroupSearchHelp = "🔍 <b>Search:</b> <code>/search Metallica</code>. Only you see the list; the artist you choose is posted for everyone.\n";
+
+    /// <summary>
+    /// "/search" without a name. In a group a reply to this private message is private too, and the bot gets it (#14).
+    /// </summary>
+    public static Screen SearchHint(bool inGroup = false)
     {
-        return new Screen("🔍 Add a name: <code>/search Metallica</code>, or just send the name.", InlineKeyboardMarkup.Empty());
+        var html = inGroup
+            ? "🔍 Reply to this message with an artist name, or send <code>/search Metallica</code>. Only you see the search."
+            : "🔍 Add a name: <code>/search Metallica</code>, or just send the name.";
+        return new Screen(html, InlineKeyboardMarkup.Empty());
     }
 
     private InlineKeyboardButton MenuButton() => InlineKeyboardButton.WithCallbackData("🏠 Menu", _codec.Encode(CallbackActions.Menu));

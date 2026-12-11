@@ -9,7 +9,8 @@ using Telegram.Bot.Types;
 namespace ConcertBuddy.ConsoleApp.TelegramBot.Command;
 
 /// <summary>
-/// The artist card in place of the search results.
+/// The artist card in place of the search results. An artist chosen from the private list in a group is posted to the
+/// group instead (#14).
 /// </summary>
 public class ArtistCommand : ScreenCallbackCommand
 {
@@ -23,6 +24,8 @@ public class ArtistCommand : ScreenCallbackCommand
 
     protected override int ArgumentCount => 3;
 
+    protected override bool PostsFromEphemeral => Payload.Action == CallbackActions.Choose;
+
     protected override Func<Task<ScreenResult>>? Prepare(string[] arguments)
     {
         var mbid = arguments[0];
@@ -31,6 +34,8 @@ public class ArtistCommand : ScreenCallbackCommand
             return null;
         }
 
-        return () => _screens.CardAsync(mbid, offset, arguments[2]);
+        return PostsToGroup
+            ? () => _screens.PostedCardAsync(mbid, offset, arguments[2])
+            : () => _screens.CardAsync(mbid, offset, arguments[2]);
     }
 }

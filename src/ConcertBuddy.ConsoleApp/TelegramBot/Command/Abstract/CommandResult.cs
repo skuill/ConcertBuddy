@@ -20,4 +20,9 @@ public enum CommandResult
     /// A newer tap on the same message ended first: this screen was dropped, the message keeps the newer one (#92).
     /// </summary>
     Superseded,
+
+    /// <summary>
+    /// Someone else's screen in a group, and Telegram refused the copy for the user who tapped: they got "ask your own" (#14).
+    /// </summary>
+    Refused,
 }

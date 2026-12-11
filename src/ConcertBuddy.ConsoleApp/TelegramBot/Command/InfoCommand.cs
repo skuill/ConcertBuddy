@@ -7,7 +7,8 @@ using Telegram.Bot.Types;
 namespace ConcertBuddy.ConsoleApp.TelegramBot.Command;
 
 /// <summary>
-/// /start, /help, /about and "/search" without a name: a new message with the screen.
+/// /start, /help, /about and "/search" without a name: a new message with the screen, in a group seen only by the sender
+/// when the command came from the menu.
 /// </summary>
 public class InfoCommand : AbstractCommand<Message?, Message>
 {
@@ -25,13 +26,16 @@ public class InfoCommand : AbstractCommand<Message?, Message>
 
     public override async Task<Message?> ExecuteAsync()
     {
+        var inGroup = ScreenSender.IsGroup(Data.Chat);
         var screen = _page switch
         {
-            InfoPage.Start => _screens.Start(Data.From?.FirstName),
-            InfoPage.Help => _screens.Help(),
+            InfoPage.Start => _screens.Start(Data.From?.FirstName, inGroup),
+            InfoPage.Help => _screens.Help(inGroup),
             InfoPage.About => _screens.About(),
-            _ => InfoScreens.SearchHint(),
+            _ => InfoScreens.SearchHint(inGroup),
         };
-        return await _sender.SendAsync(Data.Chat.Id, screen);
+        // In a group a command from the menu is ephemeral, and so is the answer (#14).
+        await _sender.ReplyAsync(Data, screen);
+        return Data;
     }
 }

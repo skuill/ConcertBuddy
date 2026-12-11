@@ -63,6 +63,23 @@ public class TrackScenarioTest : BotHostTestBase
     }
 
     [Fact]
+    public async Task Play_InAGroup_TrackForEveryoneSayingWhoAsked()
+    {
+        // Arrange (#14): the one who tapped owns the track, so their Lyrics change it and anyone else's get a copy.
+        var telegram = new FakeTelegram(CreateCallbackUpdate(1, $"p|{Mbid}|One", "group"));
+
+        // Act
+        await RunUntilHandled(telegram, 1);
+
+        // Assert
+        var sent = telegram.RequestsOf("sendRichMessage").Single();
+        sent["rich_message"]!["html"]!.GetValue<string>().ShouldBe(
+            "<figure><audio src=\"tg://audio?id=track\"></audio><figcaption>Metallica – One</figcaption></figure><p><i>Asked by Tester</i></p>");
+        sent["ephemeral_message_parameters"].ShouldBeNull();
+        HandledLines().Single().ShouldStartWith("Handled update: CallbackQuery /track in Group chat from user -: Found in ");
+    }
+
+    [Fact]
     public async Task Play_NoAudioLink_TrackWithoutPlayer()
     {
         // Arrange

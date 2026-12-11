@@ -1,5 +1,6 @@
 ﻿using ConcertBuddy.ConsoleApp.TelegramBot.Helper;
 using ConcertBuddy.ConsoleApp.TelegramBot.Command.Abstract;
+using ConcertBuddy.ConsoleApp.TelegramBot.Screens;
 using Microsoft.Extensions.Logging;
 using MusicSearcher;
 using Telegram.Bot;
@@ -12,11 +13,13 @@ public class DeleteCommand : AbstractCommand<Message?, CallbackQuery>
     private const string CurrentCommand = CommandList.COMMAND_DELETE;
 
     private readonly ILogger<DeleteCommand> _logger;
+    private readonly ScreenSender _sender;
 
-    public DeleteCommand(IMusicSearcherClient musicSearcherClient, ITelegramBotClient telegramBotClient, ILogger<DeleteCommand> logger, CallbackQuery data)
+    public DeleteCommand(IMusicSearcherClient musicSearcherClient, ITelegramBotClient telegramBotClient, ILogger<DeleteCommand> logger, ScreenSender sender, CallbackQuery data)
         : base(musicSearcherClient, telegramBotClient, data)
     {
         _logger = logger;
+        _sender = sender;
     }
 
     public override async Task<Message?> ExecuteAsync()
@@ -31,6 +34,22 @@ public class DeleteCommand : AbstractCommand<Message?, CallbackQuery>
         if (Data!.Message == null)
         {
             _logger?.LogError("Command: [{CurrentCommand}]. Unexpected case. [Data.Message] field is null.", CurrentCommand);
+        }
+
+        // In a group (#14): the private list goes away for its receiver only; a screen for everyone only by the one who asked.
+        var message = ScreenMessage.Of(Data.Message!, Data.From.Id);
+        if (message.IsEphemeral)
+        {
+            await _sender.TryDeleteAsync(message);
+            return null;
+        }
+
+        if (!_sender.MayChange(Data))
+        {
+            await TelegramBotClient.AnswerCallbackQuery(Data.Id, CommonScreens.NotYours, showAlert: true);
+            Result = CommandResult.Refused;
+            AnsweredCallback = true;
+            return null;
         }
 
         var splitMessage = Data!.GetSplitMessageText();

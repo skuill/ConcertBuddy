@@ -53,7 +53,22 @@ public sealed class ArtistScreens
     /// The card of the artist; the search text and offset lead back to the results (an empty text: no search, no button).
     /// A card that a confident match opened at once (#94) calls that button "Not this artist?".
     /// </summary>
-    public async Task<ScreenResult> CardAsync(string mbid, int searchOffset, string searchText, bool confidentMatch = false)
+    public Task<ScreenResult> CardAsync(string mbid, int searchOffset, string searchText, bool confidentMatch = false)
+    {
+        return CardAsync(mbid, searchOffset, searchText, confidentMatch, posted: false);
+    }
+
+    /// <summary>
+    /// The card posted to a group for the artist chosen from the private search list (#14): without the way back to the
+    /// search, which only the one who asked saw. When the artist does not load, the private list shows it, and its Try
+    /// again chooses the artist again, so the card is still posted.
+    /// </summary>
+    public Task<ScreenResult> PostedCardAsync(string mbid, int searchOffset, string searchText)
+    {
+        return CardAsync(mbid, searchOffset, searchText, confidentMatch: false, posted: true);
+    }
+
+    private async Task<ScreenResult> CardAsync(string mbid, int searchOffset, string searchText, bool confidentMatch, bool posted)
     {
         MusicArtist artist;
         try
@@ -62,7 +77,8 @@ public sealed class ArtistScreens
         }
         catch (MusicServiceUnavailableException exception)
         {
-            var retry = _codec.Encode(CallbackActions.Artist, mbid, searchOffset.ToString(CultureInfo.InvariantCulture), searchText);
+            var action = posted ? CallbackActions.Choose : CallbackActions.Artist;
+            var retry = _codec.Encode(action, mbid, searchOffset.ToString(CultureInfo.InvariantCulture), searchText);
             return CommonScreens.Unavailable(exception.Service, retry);
         }
 
@@ -72,7 +88,9 @@ public sealed class ArtistScreens
             return new ScreenResult(new Screen(html, new InlineKeyboardMarkup(new[] { LastRow(searchOffset, searchText) })), CommandResult.NotFound);
         }
 
-        return new ScreenResult(Card(artist, mbid, searchOffset, searchText, confidentMatch), CommandResult.Found);
+        return posted
+            ? new ScreenResult(Card(artist, mbid, 0, string.Empty, confidentMatch: false), CommandResult.Found)
+            : new ScreenResult(Card(artist, mbid, searchOffset, searchText, confidentMatch), CommandResult.Found);
     }
 
     /// <summary>

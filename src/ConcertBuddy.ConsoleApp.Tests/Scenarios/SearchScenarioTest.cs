@@ -44,7 +44,7 @@ public class SearchScenarioTest : BotHostTestBase
         var list = telegram.RequestsOf("editMessageText").Single();
         list["message_id"]!.GetValue<int>().ShouldBe(FakeTelegram.SentMessageId);
         list["text"]!.GetValue<string>().ShouldBe("Choose the artist for <b>Metallica</b>:");
-        ButtonData(list).ShouldBe(new[] { $"a|{Mbid}|0|Metallica", "a|00000000-0000-0000-0000-000000000002|0|Metallica", "/delete" });
+        ButtonData(list).ShouldBe(new[] { $"c|{Mbid}|0|Metallica", "c|00000000-0000-0000-0000-000000000002|0|Metallica", "/delete" });
         HandledLines().Single().ShouldStartWith("Handled update: Message /search in Private chat from user -: Found in ");
     }
 

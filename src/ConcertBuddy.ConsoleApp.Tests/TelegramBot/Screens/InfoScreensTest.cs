@@ -97,4 +97,37 @@ public class InfoScreensTest
     {
         ScreenDump.Of(InfoScreens.SearchHint()).ShouldBe("🔍 Add a name: <code>/search Metallica</code>, or just send the name.\n---\npreview: none");
     }
+
+    [Fact]
+    public void SearchHint_InAGroup_ReplyToThisMessage()
+    {
+        // #14: in a group the bot does not see a plain name, only the private reply to its private message.
+        ScreenDump.Of(InfoScreens.SearchHint(inGroup: true)).ShouldBe(
+            "🔍 Reply to this message with an artist name, or send <code>/search Metallica</code>. Only you see the search.\n---\npreview: none");
+    }
+
+    [Fact]
+    public void Start_InAGroup_SearchCommandInsteadOfSendingAName()
+    {
+        // Act
+        var html = _screens.Start("Vi", inGroup: true).Html;
+
+        // Assert
+        html.ShouldEndWith("lyrics.\n\nSearch with <code>/search Metallica</code>, or try one of these:");
+    }
+
+    [Fact]
+    public void Help_InAGroup_PrivateSearchLine()
+    {
+        // Act
+        var html = _screens.Help(inGroup: true).Html;
+
+        // Assert
+        html.ShouldBe("❓ <b>How to use ConcertBuddy</b>\n\n"
+            + "🔍 <b>Search:</b> <code>/search Metallica</code>. Only you see the list; the artist you choose is posted for everyone.\n"
+            + "📝 <b>Setlists:</b> open the artist, then Setlists, then a concert.\n"
+            + "🎧 <b>Listen:</b> tap a song in a setlist or in Top tracks.\n"
+            + "🎼 <b>Lyrics:</b> under every track.\n"
+            + "📖 <b>Biography:</b> on the artist card.");
+    }
 }

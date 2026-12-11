@@ -55,6 +55,7 @@ public static class ServiceCollectionExtensions
         // Screens (#48): the codec keeps the long button data of all chats, so it lives as long as the bot.
         services.AddSingleton<CallbackCodec>();
         services.AddSingleton<ScreenVersions>();
+        services.AddSingleton<ScreenOwners>();
         services.AddTransient<ScreenSender>();
         services.AddScoped<SearchScreens>();
         services.AddScoped<ArtistScreens>();

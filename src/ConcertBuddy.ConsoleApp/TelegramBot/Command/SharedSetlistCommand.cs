@@ -29,7 +29,7 @@ public class SharedSetlistCommand : AbstractCommand<Message?, Message>
         var message = await _sender.SendAsync(Data.Chat.Id, new Screen("📝 Opening the shared setlist…", InlineKeyboardMarkup.Empty()));
         var result = await _screens.SharedSetlistAsync(_setlist.Id);
         Result = result.Result;
-        await _sender.EditAsync(Data.Chat.Id, message.MessageId, result.Screen);
+        await _sender.EditAsync(new ScreenMessage(Data.Chat.Id, message.MessageId), result.Screen);
         return message;
     }
 }
