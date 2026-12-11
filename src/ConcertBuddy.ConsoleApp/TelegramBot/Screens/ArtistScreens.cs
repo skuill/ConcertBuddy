@@ -96,9 +96,10 @@ public sealed class ArtistScreens
     /// <summary>
     /// An artist of the inline search (#14), from the search data alone, so a query costs one search however many
     /// artists it finds. The Open in ConcertBuddy button also makes Telegram report the sent message, which
-    /// <see cref="SharedFullCardAsync"/> then fills in.
+    /// <see cref="SharedFullCardAsync"/> then fills in. A guest answer (#14) with <paramref name="otherArtists"/> also
+    /// gets "Other artists": the inline search of that text in the same chat.
     /// </summary>
-    public SharedArtistCard SharedCard(MusicArtistBase artist)
+    public SharedArtistCard SharedCard(MusicArtistBase artist, string? otherArtists = null)
     {
         var mbid = artist.MBID ?? string.Empty;
         return new SharedArtistCard(
@@ -106,7 +107,7 @@ public sealed class ArtistScreens
             ScreenText.Describe(artist),
             Head(artist),
             PreviewUrl: null,
-            OpenKeyboard(mbid));
+            SharedKeyboard(mbid, otherArtists));
     }
 
     /// <summary>
@@ -115,7 +116,7 @@ public sealed class ArtistScreens
     /// so the sent message is edited only to add something.
     /// </summary>
     /// <exception cref="MusicServiceUnavailableException">MusicBrainz and Wikipedia did not answer.</exception>
-    public async Task<SharedArtistCard?> SharedFullCardAsync(string mbid)
+    public async Task<SharedArtistCard?> SharedFullCardAsync(string mbid, string? otherArtists = null)
     {
         var artist = (MusicArtist)await _musicSearcher.SearchArtistByMBID(mbid);
         var biography = ShortBiography(artist);
@@ -130,13 +131,25 @@ public sealed class ArtistScreens
             ScreenText.Describe(artist),
             Head(artist) + biography,
             previewUrl,
-            OpenKeyboard(mbid));
+            SharedKeyboard(mbid, otherArtists));
     }
 
-    private InlineKeyboardMarkup? OpenKeyboard(string mbid)
+    /// <summary>
+    /// Open in ConcertBuddy (once the bot knows its username) and, for a guest answer, Other artists; null when neither.
+    /// </summary>
+    private InlineKeyboardMarkup? SharedKeyboard(string mbid, string? otherArtists)
     {
+        var rows = new List<InlineKeyboardButton[]>();
         var link = _botIdentity.StartLink(SharePrefix + mbid);
-        return link == null ? null : new InlineKeyboardMarkup(new[] { new[] { InlineKeyboardButton.WithUrl("🎸 Open in ConcertBuddy", link) } });
+        if (link != null)
+        {
+            rows.Add(new[] { InlineKeyboardButton.WithUrl("🎸 Open in ConcertBuddy", link) });
+        }
+        if (otherArtists != null)
+        {
+            rows.Add(new[] { InlineKeyboardButton.WithSwitchInlineQueryCurrentChat("🔎 Other artists", otherArtists) });
+        }
+        return rows.Count == 0 ? null : new InlineKeyboardMarkup(rows);
     }
 
     /// <summary>

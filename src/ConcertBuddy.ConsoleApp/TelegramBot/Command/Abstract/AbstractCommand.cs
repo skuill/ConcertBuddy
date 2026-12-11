@@ -17,6 +17,8 @@ public abstract class AbstractCommand<TResult, TData> : ICommand<TResult>, IExec
 
     public bool AnsweredCallback { get; protected set; }
 
+    public bool AnsweredGuestQuery { get; protected set; }
+
     public AbstractCommand(IMusicSearcherClient musicSearcherClient, ITelegramBotClient telegramBotClient, TData data)
     {
         MusicSearcherClient = musicSearcherClient;

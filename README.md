@@ -60,6 +60,7 @@ A few of the things you can do with ConcertBuddy:
 * ✅ Share a setlist: send it to any chat or share a link that opens it in the bot
 * ✅ Search from any chat: `@concert_buddy_bot Metallica` lists the artists, the chosen one is sent as its card with the Wikipedia photo
 * ✅ Groups: `/search Metallica` from the group menu shows the artists only to you; the chosen one is posted for everyone, and anyone else who taps it gets a copy of their own
+* ✅ Ask in a chat without the bot: `@concert_buddy_bot Metallica` sent as a message gets the artist card in that chat (guest mode)
 
 ## Feedback
 

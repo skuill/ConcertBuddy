@@ -30,9 +30,10 @@ public sealed class BotPollingService : BackgroundService
     /// <summary>
     /// Telegram keeps the last list it was given, so it is sent with every request: an older bot version without
     /// inline queries in it would otherwise keep "Send to a chat" silent. The chosen inline results fill in the cards of
-    /// the inline search (#14); Telegram sends them only when inline feedback is on in BotFather.
+    /// the inline search (#14); Telegram sends them only when inline feedback is on in BotFather. Guest messages are the
+    /// mentions in chats the bot is not in (#14), sent only when Guest Mode is on in BotFather.
     /// </summary>
-    internal static readonly UpdateType[] AllowedUpdates = { UpdateType.Message, UpdateType.EditedMessage, UpdateType.CallbackQuery, UpdateType.InlineQuery, UpdateType.ChosenInlineResult };
+    internal static readonly UpdateType[] AllowedUpdates = { UpdateType.Message, UpdateType.EditedMessage, UpdateType.CallbackQuery, UpdateType.InlineQuery, UpdateType.ChosenInlineResult, UpdateType.GuestMessage };
 
     private readonly ITelegramBotClient _botClient;
     private readonly BotProfile _botProfile;

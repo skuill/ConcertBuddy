@@ -5,8 +5,8 @@ using Telegram.Bot.Types;
 namespace ConcertBuddy.ConsoleApp.TelegramBot.Handler;
 
 /// <summary>
-/// The command menu and the descriptions of the bot, set from code on every start, so they never drift from what
-/// the bot can do. BotFather is needed only for the name, the photo and inline mode.
+/// The command menu, the descriptions and guest mode of the bot, set from code on every start, so they never drift from
+/// what the bot can do. BotFather is needed only for the name, the photo and inline mode.
 /// </summary>
 public sealed class BotProfile
 {
@@ -60,5 +60,37 @@ public sealed class BotProfile
             // The bot works without them, with the menu and texts of the last start.
             _logger.LogWarning(exception, "Can't set the command menu and descriptions of the bot");
         }
+
+        try
+        {
+            // Guest mode (#14): the switch in the BotFather Mini App did not stay on (2026-12-11), so the bot turns it on
+            // itself. The settings left out of the request stay as they are.
+            await _botClient.SetMySettings(supportsGuestQueries: true, cancellationToken: cancellationToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _logger.LogWarning(exception, "Can't turn on guest mode of the bot");
+        }
+
+        await LogModesAsync(cancellationToken);
     }
+
+    /// <summary>
+    /// Without inline mode Telegram sends no inline queries, without guest mode no guest messages (#14): one line tells
+    /// what Telegram has after the start.
+    /// </summary>
+    private async Task LogModesAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var bot = await _botClient.GetMe(cancellationToken);
+            _logger.LogInformation("Telegram modes: inline {Inline:l}, guest {Guest:l}", OnOff(bot.SupportsInlineQueries), OnOff(bot.SupportsGuestQueries));
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _logger.LogWarning(exception, "Can't read the Telegram modes of the bot");
+        }
+    }
+
+    private static string OnOff(bool on) => on ? "on" : "off";
 }

@@ -45,10 +45,18 @@ public static class CommonScreens
     /// </summary>
     public static ScreenResult Unavailable(string service, string retryCallbackData)
     {
-        var html = $"⚠️ {ScreenText.Html(service)} is busy or down right now. It is not your query: try again in a minute.";
+        var html = UnavailableText(service);
         var tryAgain = InlineKeyboardButton.WithCallbackData("🔄 Try again", retryCallbackData);
         tryAgain.Style = KeyboardButtonStyle.Primary;
         return new ScreenResult(new Screen(html, new InlineKeyboardMarkup(new[] { tryAgain, DeleteButton() })), CommandResult.Unavailable);
+    }
+
+    /// <summary>
+    /// The text of <see cref="Unavailable"/>, also the guest answer when a service did not answer (#14): it has no buttons.
+    /// </summary>
+    public static string UnavailableText(string service)
+    {
+        return $"⚠️ {ScreenText.Html(service)} is busy or down right now. It is not your query: try again in a minute.";
     }
 
     /// <summary>

@@ -1,8 +1,10 @@
 using ConcertBuddy.ConsoleApp.TelegramBot.Handler;
+using ConcertBuddy.ConsoleApp.TelegramBot.Screens;
 using ConcertBuddy.ConsoleApp.Tests.Host;
 using ConcertBuddy.ConsoleApp.Tests.TelegramBot.Screens;
 using FakeItEasy;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using MusicSearcher;
 using MusicSearcher.Model;
 using MusicSearcher.Model.Abstract;
@@ -273,6 +275,32 @@ public class InlineSearchScenarioTest : BotHostTestBase
     /// <summary>
     /// No search and no lookup; the host disposes its scope, so <c>Dispose</c> is the one call allowed.
     /// </summary>
+    [Fact]
+    public async Task DeleteButton_OnAMessageSentThroughInlineMode_OutdatedAlertAndNothingDeleted()
+    {
+        // Arrange: a press under a message sent through inline mode has inline_message_id and no message (#48).
+        var query = new JsonObject
+        {
+            ["id"] = "q1",
+            ["from"] = new JsonObject { ["id"] = TesterId, ["is_bot"] = false, ["first_name"] = "Tester" },
+            ["chat_instance"] = "1",
+            ["inline_message_id"] = InlineMessageId,
+            ["data"] = "/delete",
+        };
+        var telegram = new FakeTelegram(new JsonObject { ["update_id"] = 1, ["callback_query"] = query }.ToJsonString());
+
+        // Act
+        await RunUntilHandled(telegram, 1);
+
+        // Assert
+        telegram.Requests.Select(x => x.Method).ShouldBe(new[] { "answerCallbackQuery" });
+        var answer = telegram.RequestsOf("answerCallbackQuery").Single();
+        answer["text"]!.GetValue<string>().ShouldBe(CommonScreens.OutdatedButton);
+        answer["show_alert"]!.GetValue<bool>().ShouldBeTrue();
+        HandledLines().Single().ShouldStartWith("Handled update: CallbackQuery /delete in no chat from user -: Outdated in ");
+        Logs.Entries.ShouldNotContain(x => x.Level >= LogLevel.Warning);
+    }
+
     private void NoMusicCalls()
     {
         A.CallTo(_music).Where(call => call.Method.Name != nameof(IDisposable.Dispose)).MustNotHaveHappened();

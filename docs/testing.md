@@ -61,6 +61,8 @@ Stop any other run of the dev bot first (one token, one poller), and remove the 
 
 Inline mode is checked in any chat with `@<dev bot username> metallica`. It needs inline mode on for the dev bot in BotFather, and inline feedback (`/setinlinefeedback`) for the sent card to get the Wikipedia lead and photo; without feedback the card stays light.
 
+Guest mode (#14) is checked in a chat without the dev bot (a group with only you, or a private chat with someone): `@<dev bot username> metallica` sent as a message (not a result of the inline list that pops up), the mention at the end too, a reply to the bot's card, a mention without a name, and 🔎 Other artists. It needs Guest Mode on for the dev bot in the BotFather Mini App.
+
 Groups (#14) are checked in a test group where the dev bot is a member but not an admin: `/search` from the group menu (the app may need a while, or the chat reopened, to show the new menu), a reply to the private hint with a name, an artist from the private list (the card is posted for everyone with "Asked by"), then a tap on that card. Someone else's tap needs a second account; without one, restart the container: the bot forgets who asked, so every tap on an older card gets a private copy.
 
 ## Rules for new tests

@@ -20,6 +20,8 @@ It holds the update type, the command (`/start`, `/help`, `/about`, `/search`, `
 
 Inline mode (#14): `InlineQuery /search` is the search by name typed after `@bot` (`NotFound` also for fewer than 2 letters), `InlineQuery /share` the Send to a chat of a setlist. `ChosenInlineResult /artist` is a sent artist card being filled in (`NotFound` when there was nothing to add, `Unavailable` when the artist did not load and the light card stayed), `ChosenInlineResult none` another sent result, such as a setlist. A chosen result has no chat: `in no chat`. `Message /artist` is the Open in ConcertBuddy link of an artist card.
 
+Guest mode (#14): `GuestMessage /search` is a mention of the bot in a chat it is not in, with the type of that chat. `NotFound` also for a mention without a name (the user got the hint), `Error` when the search failed (the one answer is "Something goes wrong", unless the card was sent already). One Warning without user data: "Telegram refused the edit of a guest answer, the light card stays". `GuestMessage none` is a guest message without a `guest_query_id`, nothing to answer.
+
 Groups (#14): the chat type is `Group` or `Supergroup`. `Message none` is a reply to a bot message that everyone sees (talk under a card, not a search). Two Warnings without user data: "Telegram refused the ephemeral answer to a command, posting it to the group" (for example the 15 s after the command passed) and "Telegram refused the copy of a screen for the user who tapped it" (the user got "ask your own").
 
 - What the user typed is not in this line. Search texts, artist names and song names are written at the `Debug` level only.
@@ -68,3 +70,5 @@ When ListenBrainz does not answer the top tracks, a `Warning` says so ("ListenBr
 ## When Telegram is not available
 
 The first failed attempt gets one line, `Warning` for a temporary problem and `Error` for any other. The next attempts are at the `Debug` level. When polling works again, one `Information` line says so. Between the attempts the bot waits `retry_after` if Telegram sent it, otherwise 1, 2, 4 and up to 60 seconds. An invalid token (`401`) stops the bot.
+
+A request of a command that gets "Too Many Requests" (`429`, a flood in a group, fast taps) is sent again by the Telegram client after `retry_after` seconds, when that is at most 60 s, up to 3 sends in all (`ServiceCollectionExtensions.TelegramRetryThresholdSeconds`, `TelegramRetryCount`). Those retries are not logged; a longer wait or the third `429` fails the command (`Error`, the user gets "Something goes wrong").

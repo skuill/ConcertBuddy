@@ -93,9 +93,9 @@ public sealed class SearchScreens
 
     /// <summary>
     /// The one artist whose name is the typed text (letters and digits, any case), or null when there is none or several:
-    /// "Nirvana" has two bands, so the list stays.
+    /// "Nirvana" has two bands, so the list stays. A guest answer (#14) takes it before the first found.
     /// </summary>
-    private static MusicArtistBase? ConfidentMatch(string text, List<MusicArtistBase> artists)
+    public static MusicArtistBase? ConfidentMatch(string text, List<MusicArtistBase> artists)
     {
         var typed = Letters(text);
         var matches = artists.Where(artist => !string.IsNullOrEmpty(artist.MBID) && Letters(artist.Name ?? string.Empty) == typed).ToList();

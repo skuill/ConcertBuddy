@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging;
 using Telegram.Bot;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.Enums;
+using Telegram.Bot.Types.InlineQueryResults;
 
 namespace ConcertBuddy.ConsoleApp.TelegramBot.Handler;
 
@@ -54,7 +55,7 @@ public class BotHandlers : IBotHandlers
         {
             result = CommandResult.Error;
             _logger.LogError(exception, "Failed to handle update {UpdateId} of type {UpdateType}, command {Command:l}", update.Id, update.Type, commandName);
-            await TrySendErrorAsync(update);
+            await TrySendErrorAsync(update, command);
         }
 
         // Every button press gets an answer, otherwise it keeps spinning in the app.
@@ -83,6 +84,7 @@ public class BotHandlers : IBotHandlers
             UpdateType.CallbackQuery => FindCallbackCommand(update.CallbackQuery!),
             UpdateType.InlineQuery => FindInlineCommand(update.InlineQuery!),
             UpdateType.ChosenInlineResult => FindChosenResultCommand(update.ChosenInlineResult!),
+            UpdateType.GuestMessage => FindGuestCommand(update.GuestMessage!),
             _ => (NoCommand, null),
         };
     }
@@ -105,6 +107,15 @@ public class BotHandlers : IBotHandlers
     {
         var mbid = SharedArtistMbid(chosen.ResultId);
         return mbid != null ? Route<InlineCardCommand>(CommandList.COMMAND_ARTIST, chosen, new SharedArtistId(mbid)) : (NoCommand, null);
+    }
+
+    /// <summary>
+    /// A mention in a chat the bot is not in, or a reply to its answer there (guest mode, #14). Telegram allows one answer,
+    /// so every guest message is a search: even one without a name gets the hint.
+    /// </summary>
+    private (string Name, Func<IExecutableCommand>? Create) FindGuestCommand(Message message)
+    {
+        return message.GuestQueryId == null ? (NoCommand, null) : Route<GuestSearchCommand>(CommandList.COMMAND_SEARCH, message);
     }
 
     /// <summary>
@@ -224,8 +235,18 @@ public class BotHandlers : IBotHandlers
         }
     }
 
-    private async Task TrySendErrorAsync(Update update)
+    private async Task TrySendErrorAsync(Update update, IExecutableCommand? command)
     {
+        if (update.GuestMessage?.GuestQueryId is { } guestQueryId)
+        {
+            // After the answer only its edit failed: the user has the light card.
+            if (command?.AnsweredGuestQuery != true)
+            {
+                await TryAnswerGuestErrorAsync(update, guestQueryId);
+            }
+            return;
+        }
+
         var chat = GetChat(update);
         if (chat == null)
         {
@@ -242,17 +263,34 @@ public class BotHandlers : IBotHandlers
         }
     }
 
+    /// <summary>
+    /// The bot is not in the chat of a guest message, so it can only use the one answer, if the command has not used it yet.
+    /// </summary>
+    private async Task TryAnswerGuestErrorAsync(Update update, string guestQueryId)
+    {
+        try
+        {
+            var content = new InputTextMessageContent(MessageHelper.UnexpectedErrorText) { LinkPreviewOptions = ScreenSender.Preview(null) };
+            await _botClient.AnswerGuestQuery(guestQueryId, new InlineQueryResultArticle("error", "Something goes wrong", content));
+        }
+        catch (Exception exception)
+        {
+            _logger.LogWarning(exception, "Can't tell the user about the failed update {UpdateId}", update.Id);
+        }
+    }
+
     private static long? GetUserId(Update update)
     {
-        return (update.Message?.From ?? update.EditedMessage?.From ?? update.CallbackQuery?.From ?? update.InlineQuery?.From ?? update.ChosenInlineResult?.From)?.Id;
+        return (update.Message?.From ?? update.EditedMessage?.From ?? update.CallbackQuery?.From ?? update.InlineQuery?.From ?? update.ChosenInlineResult?.From ?? update.GuestMessage?.From)?.Id;
     }
 
     /// <summary>
-    /// An inline query has no chat, only the type of the chat it was typed in (when Telegram knows it).
+    /// An inline query has no chat, only the type of the chat it was typed in (when Telegram knows it). A guest message
+    /// has the chat, but the bot is not in it (#14).
     /// </summary>
     private static string GetChatType(Update update)
     {
-        return GetChat(update)?.Type.ToString() ?? update.InlineQuery?.ChatType?.ToString() ?? "no";
+        return (GetChat(update) ?? update.GuestMessage?.Chat)?.Type.ToString() ?? update.InlineQuery?.ChatType?.ToString() ?? "no";
     }
 
     private static Chat? GetChat(Update update)

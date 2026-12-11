@@ -12,5 +12,10 @@ public interface IExecutableCommand
     /// </summary>
     bool AnsweredCallback { get; }
 
+    /// <summary>
+    /// True when the command used the one answer to a guest message (#14): the update handler must not try a second one.
+    /// </summary>
+    bool AnsweredGuestQuery { get; }
+
     Task RunAsync();
 }

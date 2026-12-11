@@ -194,7 +194,7 @@ public class ShareScenarioTest : BotHostTestBase
     }
 
     [Fact]
-    public async Task Polling_AsksForInlineQueriesExplicitly()
+    public async Task Polling_AsksForInlineQueriesAndGuestMessagesExplicitly()
     {
         // Arrange
         var telegram = new FakeTelegram(CreateTextUpdate(1, "/help"));
@@ -204,7 +204,7 @@ public class ShareScenarioTest : BotHostTestBase
 
         // Assert
         telegram.LastPollBody!["allowed_updates"]!.AsArray().Select(x => x!.GetValue<string>())
-            .ShouldBe(new[] { "message", "edited_message", "callback_query", "inline_query", "chosen_inline_result" });
+            .ShouldBe(new[] { "message", "edited_message", "callback_query", "inline_query", "chosen_inline_result", "guest_message" });
     }
 
     private Microsoft.Extensions.Hosting.IHost CreateTestHost(FakeTelegram telegram)

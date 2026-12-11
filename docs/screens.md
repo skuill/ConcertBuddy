@@ -62,7 +62,7 @@ Data that starts with `/` belongs to the old commands; only `/delete` is left (t
 - **Send to a chat** is a `switch_inline_query` button with `s_<setlist id>`: Telegram asks for a chat and types `@bot s_<id>` there, the bot answers the inline query (`ShareCommand`) with one article, the setlist card. The song names are text: a callback button in someone else's chat would come back without a message the bot can edit. The card has Open in ConcertBuddy, a link to the bot. Any other inline query is a search by name (below).
 - **Share link** opens Telegram's share dialog with `https://t.me/<bot>?start=s_<setlist id>` and a caption. The bot username comes from `getMe` on start (`BotIdentity`): the test and the production bot differ.
 - **Opening a link** sends `/start s_<setlist id>`: the bot answers "Opening the shared setlist…" and edits it into the setlist with all its buttons (`SharedSetlistCommand`); Setlists leads to the first screen of the artist's setlists.
-- Inline mode must be on in BotFather (`/setinline`) for each bot, otherwise Telegram does not send the inline queries. The bot asks for inline queries and chosen inline results in every `getUpdates` (`allowed_updates`), because Telegram keeps the list of the last request that set one.
+- Inline mode must be on in BotFather (`/setinline`) for each bot, otherwise Telegram does not send the inline queries. The bot asks for inline queries, chosen inline results and guest messages in every `getUpdates` (`allowed_updates`), because Telegram keeps the list of the last request that set one.
 
 ## Inline search by name (#14)
 
@@ -87,6 +87,16 @@ In a group everyone sees one message and may press its buttons, and the bot gets
 - Ephemeral messages may disappear after some time or an app restart, and Telegram does not promise the delivery of them and of their edits.
 
 What Telegram does, as seen on the dev bot, and the API facts: the comments of #14 of 2026-12-11.
+
+## Guest mode (#14)
+
+Someone mentions the bot in a chat it is not in (`@bot metallica`, the mention anywhere in the text), or replies to its answer there. Telegram sends a `guest_message` with a `guest_query_id`, and the bot may answer **once**, with one inline result (`answerGuestQuery`), seen by everyone in that chat. The bot sees only that message, not the chat. Code: `GuestSearchCommand`, `GuestScreens`.
+
+- **The name** is the text without the mentions (up to three guest bots may be mentioned in one message); a reply to the bot's answer is a new search by its text. Fewer than 2 letters or digits: the hint "Write an artist name after @bot", no search.
+- **The artist:** the one whose name is exactly the typed text (the confident match of a private search), else the first one found. Nothing found: the other keyboard layout, as in a private search. One message is all the bot has, so it does not ask back: when the search found more than one artist, the card has **🔎 Other artists**, a `switch_inline_query_current_chat` button that opens the inline search of the same text in that chat. Open in ConcertBuddy stays.
+- **Two steps, as in the inline search:** the light card from the search at once, then an edit through the `inline_message_id` of the answer with the Wikipedia lead and the preview with the photo. When the artist does not load, or Telegram refuses the edit (a Warning), the light card stays. The card's result id is `g_<mbid>`, not the `a_<mbid>` of the inline search, so a chosen result report, if Telegram sent one, would not fill it in again.
+- **No card to give:** nothing found, the services busy, or a bug before the answer: the answer is a short text without buttons (callbacks on a guest answer are not known to work). After the answer a failure changes nothing: there is no second answer.
+- Guest Mode must be on for the bot in the BotFather Mini App, otherwise Telegram sends no guest messages.
 
 ## Commands and the bot profile
 
@@ -117,4 +127,4 @@ Every button press is answered, otherwise the button keeps spinning. Screen comm
 
 ## Results
 
-A screen command reports `Found`, `NotFound`, `Unavailable`, `Outdated` or `Superseded` (a newer tap on the message took over, see above) for the log line of the update (`docs/logging.md`). A music service that did not answer is `Unavailable`, never "nothing found".
+A screen command reports `Found`, `NotFound`, `Unavailable`, `Outdated`, `Superseded` (a newer tap on the message took over, see above) or `Refused` (someone else's screen in a group, see Groups) for the log line of the update (`docs/logging.md`). A music service that did not answer is `Unavailable`, never "nothing found".

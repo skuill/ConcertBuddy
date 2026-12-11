@@ -30,6 +30,17 @@ public static class ServiceCollectionExtensions
     /// </summary>
     public const string AudioClientName = "Audio";
 
+    /// <summary>
+    /// "Too Many Requests: retry after X" (429): the Telegram client waits X seconds and sends the request again by itself
+    /// when X is at most this, so a flood in a group only slows a screen down. A longer wait fails the command (#14).
+    /// </summary>
+    public const int TelegramRetryThresholdSeconds = 60;
+
+    /// <summary>
+    /// How many times the Telegram client sends one request in all, the first time included, before the 429 fails the command.
+    /// </summary>
+    public const int TelegramRetryCount = 3;
+
     private const string ConfigurationSectionName = "Configuration";
 
     public static IServiceCollection AddConcertBuddy(this IServiceCollection services, IConfiguration configuration)
@@ -69,7 +80,12 @@ public static class ServiceCollectionExtensions
         services.AddHttpClient(TelegramClientName)
                 .RemoveAllLoggers()
                 .AddTypedClient<ITelegramBotClient>((httpClient, provider) => new TelegramBotClient(
-                    provider.GetRequiredService<IOptions<Configuration>>().Value.TelegramToken!,
+                    new TelegramBotClientOptions(provider.GetRequiredService<IOptions<Configuration>>().Value.TelegramToken!)
+                    {
+                        // The package defaults today, set here so that an update of the package does not change them unnoticed.
+                        RetryThreshold = TelegramRetryThresholdSeconds,
+                        RetryCount = TelegramRetryCount,
+                    },
                     httpClient));
 
         services.AddLyricScraperClientService(configuration);

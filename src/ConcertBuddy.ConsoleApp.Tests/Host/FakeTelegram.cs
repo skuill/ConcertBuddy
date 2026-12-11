@@ -17,7 +17,7 @@ internal sealed class FakeTelegram : HttpMessageHandler
     /// </summary>
     public const int SentEphemeralMessageId = 500;
 
-    private const string Message = """{"message_id":100,"date":1,"chat":{"id":10,"type":"private"}}""";
+    public const string Message = """{"message_id":100,"date":1,"chat":{"id":10,"type":"private"}}""";
 
     private readonly ConcurrentQueue<string> _updates = new();
     private readonly SemaphoreSlim _updateArrived = new(0);
@@ -121,6 +121,9 @@ internal sealed class FakeTelegram : HttpMessageHandler
             case "editEphemeralMessageText":
             case "deleteEphemeralMessage":
                 return Ok("true");
+            // The one answer to a guest message (#14): Telegram gives the id of the sent inline message.
+            case "answerGuestQuery":
+                return GuestAnswerResponse(body);
             case "answerCallbackQuery":
             case "answerInlineQuery":
             case "sendChatAction":
@@ -140,11 +143,11 @@ internal sealed class FakeTelegram : HttpMessageHandler
     public JsonNode? LastPollBody { get; private set; }
 
     /// <summary>
-    /// setMyCommands, setMyDescription and setMyShortDescription, in order.
+    /// setMyCommands, setMyDescription, setMyShortDescription and setMySettings, in order.
     /// </summary>
     public IReadOnlyCollection<(string Method, JsonNode Body)> ProfileRequests => _profileRequests;
 
-    private static readonly HashSet<string> ProfileMethods = new() { "setMyCommands", "setMyDescription", "setMyShortDescription" };
+    private static readonly HashSet<string> ProfileMethods = new() { "setMyCommands", "setMyDescription", "setMyShortDescription", "setMySettings" };
 
     private readonly ConcurrentQueue<(string Method, JsonNode Body)> _profileRequests = new();
 
@@ -154,6 +157,13 @@ internal sealed class FakeTelegram : HttpMessageHandler
     /// The answer to a sendMessage or sendRichMessage with ephemeral parameters: by default the ephemeral message in a group.
     /// </summary>
     public Func<JsonNode, HttpResponseMessage> EphemeralSendResponse { get; set; } = _ => Ok(EphemeralMessage);
+
+    /// <summary>
+    /// The id of the message that answered a guest message (#14).
+    /// </summary>
+    public const string GuestInlineMessageId = "guest-answer-1";
+
+    public Func<JsonNode, HttpResponseMessage> GuestAnswerResponse { get; set; } = _ => Ok($$"""{"inline_message_id":"{{GuestInlineMessageId}}"}""");
 
     public const string EphemeralMessage = """{"message_id":0,"ephemeral_message_id":500,"date":1,"chat":{"id":10,"type":"group","title":"T"}}""";
 
