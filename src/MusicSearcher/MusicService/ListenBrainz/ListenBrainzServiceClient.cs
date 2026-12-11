@@ -6,7 +6,7 @@ using MusicSearcher.Model.ListenBrainz;
 using MusicSearcher.MusicService.Abstract;
 using System.Net;
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
 
 namespace MusicSearcher.MusicService.ListenBrainz;
@@ -159,9 +159,11 @@ public sealed class ListenBrainzServiceClient : IMusicServiceClient, IArtistList
     /// </summary>
     private async Task<Dictionary<string, long>> GetArtistListenersAsync(IReadOnlyList<string> mbids, CancellationToken cancellationToken)
     {
+        // A string, not JsonContent: JsonContent streams the body chunked, and ListenBrainz answers a chunked body with
+        // 400 "The browser (or proxy) sent a request that this server could not understand" (checked 2026-12-11).
         using var request = new HttpRequestMessage(HttpMethod.Post, ArtistPopularityAddress)
         {
-            Content = JsonContent.Create(new { artist_mbids = mbids }),
+            Content = new StringContent(JsonSerializer.Serialize(new { artist_mbids = mbids }), Encoding.UTF8, "application/json"),
         };
         request.Headers.Authorization = new AuthenticationHeaderValue("Token", _token);
         using var response = await _httpClient.SendAsync(request, cancellationToken);

@@ -175,6 +175,9 @@ public class ListenBrainzServiceClientTest
         handler.LastRequest.RequestUri.ShouldBe(new Uri("https://api.listenbrainz.org/1/popularity/artist"));
         handler.LastRequest.Headers.Authorization!.ToString().ShouldBe($"Token {Token}");
         handler.LastBody.ShouldBe($$"""{"artist_mbids":["{{Mbid}}","{{OtherMbid}}","{{UnknownMbid}}"]}""");
+        // Not chunked: ListenBrainz answers a chunked body with 400.
+        handler.LastContentLength.ShouldBe(handler.LastBody!.Length);
+        handler.LastRequest.Content!.Headers.ContentType!.MediaType.ShouldBe("application/json");
     }
 
     [Fact]
