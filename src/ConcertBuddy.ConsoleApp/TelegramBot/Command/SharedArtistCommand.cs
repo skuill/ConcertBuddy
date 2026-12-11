@@ -30,7 +30,7 @@ public class SharedArtistCommand : AbstractCommand<Message?, Message>
         var message = await _sender.SendAsync(Data.Chat.Id, new Screen("🎸 Opening the artist…", InlineKeyboardMarkup.Empty()));
         var result = await _screens.CardAsync(_artist.Mbid, 0, string.Empty);
         Result = result.Result;
-        await _sender.EditAsync(Data.Chat.Id, message.MessageId, result.Screen);
+        await _sender.EditAsync(new ScreenMessage(Data.Chat.Id, message.MessageId), result.Screen);
         return message;
     }
 }

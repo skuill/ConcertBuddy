@@ -33,6 +33,7 @@ With ConcertBuddy, you can:
 - Explore artist and band biographies and top tracks.
 - Share a setlist with your friends.
 - Send an artist into any chat: type `@concert_buddy_bot` and the name.
+- Ask in a group: add the bot and send `/search` with a name; only you see the search, the artist you choose is posted for everyone.
 
 Everything happens in one message that changes as you go, with a way back from every screen.
 
@@ -58,6 +59,7 @@ A few of the things you can do with ConcertBuddy:
   * Different lyric providers: `LRCLIB`, `AZLyrics`, `Genius`, `SongLyrics`, `KPopLyrics`, `LyricsFreak`
 * ✅ Share a setlist: send it to any chat or share a link that opens it in the bot
 * ✅ Search from any chat: `@concert_buddy_bot Metallica` lists the artists, the chosen one is sent as its card with the Wikipedia photo
+* ✅ Groups: `/search Metallica` from the group menu shows the artists only to you; the chosen one is posted for everyone, and anyone else who taps it gets a copy of their own
 
 ## Feedback
 

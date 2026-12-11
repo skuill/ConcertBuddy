@@ -7,7 +7,8 @@ using Telegram.Bot.Types;
 namespace ConcertBuddy.ConsoleApp.TelegramBot.Command;
 
 /// <summary>
-/// A text message is an artist search: "Searching…" at once, then the results in the same message.
+/// A text message is an artist search: "Searching…" at once, then the results in the same message. In a group the
+/// answer to <c>/search</c> from the menu is seen only by the one who asked (#14).
 /// </summary>
 public class SearchMessageCommand : AbstractCommand<Message?, Message>
 {
@@ -27,11 +28,12 @@ public class SearchMessageCommand : AbstractCommand<Message?, Message>
     public override async Task<Message?> ExecuteAsync()
     {
         var text = SearchScreens.CleanText(_query.Text);
-        var message = await _sender.SendAsync(Data.Chat.Id, SearchScreens.Searching(text));
+        // Quick, before the search: an ephemeral answer is taken only within 15 s of the command.
+        var message = await _sender.ReplyAsync(Data, SearchScreens.Searching(text));
 
-        var result = await _screens.SearchAsync(text, offset: 0, newSearch: true);
+        var result = await _screens.SearchAsync(text, offset: 0, newSearch: true, opensCard: !ScreenSender.IsGroup(Data.Chat));
         Result = result.Result;
-        await _sender.EditAsync(Data.Chat.Id, message.MessageId, result.Screen);
-        return message;
+        await _sender.EditAsync(message, result.Screen);
+        return Data;
     }
 }

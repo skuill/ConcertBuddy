@@ -12,6 +12,11 @@ public abstract class BotHostTestBase
 {
     protected const string TokenArgument = "--Configuration:TelegramToken=123456:test-token";
     protected const long TesterId = 987654321;
+
+    /// <summary>
+    /// Another member of a group, who did not ask for the screen (#14).
+    /// </summary>
+    protected const long OtherUserId = 123123123;
     protected static readonly TimeSpan SafetyTimeout = TimeSpan.FromSeconds(30);
 
     internal CapturingLoggerProvider Logs { get; } = new();
@@ -54,30 +59,55 @@ public abstract class BotHostTestBase
         }
     }
 
-    protected static string CreateTextUpdate(int updateId, string text, string chatType = "private")
+    /// <summary>
+    /// A text message; with <paramref name="ephemeralMessageId"/> an ephemeral one in a group, seen only by the bot (#14):
+    /// a command from the group menu, or a reply to the bot's ephemeral message.
+    /// </summary>
+    protected static string CreateTextUpdate(int updateId, string text, string chatType = "private", int? ephemeralMessageId = null)
     {
         var message = new JsonObject
         {
-            ["message_id"] = updateId,
+            ["message_id"] = ephemeralMessageId == null ? updateId : 0,
             ["date"] = 1,
             ["chat"] = new JsonObject { ["id"] = 10, ["type"] = chatType, ["title"] = chatType == "private" ? null : "T" },
             ["from"] = new JsonObject { ["id"] = TesterId, ["is_bot"] = false, ["first_name"] = "Tester" },
             ["text"] = text,
         };
+        if (ephemeralMessageId != null)
+        {
+            message["ephemeral_message_id"] = ephemeralMessageId;
+            message["receiver_user"] = new JsonObject { ["id"] = 123456, ["is_bot"] = true, ["first_name"] = "TestBot" };
+        }
         return new JsonObject { ["update_id"] = updateId, ["message"] = message }.ToJsonString();
     }
 
     /// <summary>
     /// A press of a button with this data under the message the bot sent (<see cref="FakeTelegram.SentMessageId"/>), or under another message.
     /// </summary>
-    protected static string CreateCallbackUpdate(int updateId, string? data, string chatType = "private", JsonObject? richMessage = null, int messageId = FakeTelegram.SentMessageId)
+    /// <remarks>
+    /// With <paramref name="ephemeralMessageId"/> the button is on an ephemeral message of the bot in a group, seen only by
+    /// the user who pressed it (#14); <paramref name="fromId"/> is who pressed it.
+    /// </remarks>
+    protected static string CreateCallbackUpdate(
+        int updateId,
+        string? data,
+        string chatType = "private",
+        JsonObject? richMessage = null,
+        int messageId = FakeTelegram.SentMessageId,
+        int? ephemeralMessageId = null,
+        long fromId = TesterId)
     {
         var message = new JsonObject
         {
-            ["message_id"] = messageId,
+            ["message_id"] = ephemeralMessageId == null ? messageId : 0,
             ["date"] = 1,
             ["chat"] = new JsonObject { ["id"] = 10, ["type"] = chatType, ["title"] = chatType == "private" ? null : "T" },
         };
+        if (ephemeralMessageId != null)
+        {
+            message["ephemeral_message_id"] = ephemeralMessageId;
+            message["receiver_user"] = new JsonObject { ["id"] = fromId, ["is_bot"] = false, ["first_name"] = "Tester" };
+        }
         if (richMessage == null)
         {
             message["text"] = "x";
@@ -89,7 +119,7 @@ public abstract class BotHostTestBase
         var query = new JsonObject
         {
             ["id"] = $"q{updateId}",
-            ["from"] = new JsonObject { ["id"] = TesterId, ["is_bot"] = false, ["first_name"] = "Tester" },
+            ["from"] = new JsonObject { ["id"] = fromId, ["is_bot"] = false, ["first_name"] = fromId == TesterId ? "Tester" : "Other" },
             ["chat_instance"] = "1",
             ["message"] = message,
         };

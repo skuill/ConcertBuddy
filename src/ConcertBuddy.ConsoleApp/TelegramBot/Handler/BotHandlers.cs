@@ -131,7 +131,11 @@ public class BotHandlers : IBotHandlers
         var text = message.Text!.Trim();
         if (!text.StartsWith('/'))
         {
-            return Route<SearchMessageCommand>(CommandList.COMMAND_SEARCH, message, new SearchQuery(text));
+            // In a group the bot also gets the replies to its messages: a reply to a card is talk, not a search. A private
+            // reply to the bot's private message is the name asked for by /search (#14).
+            return ScreenSender.IsGroup(message.Chat) && message.EphemeralMessageId == null
+                ? (NoCommand, null)
+                : Route<SearchMessageCommand>(CommandList.COMMAND_SEARCH, message, new SearchQuery(text));
         }
 
         // "/search@ConcertBuddyBot Metallica" in groups, "/search Metallica" from the command menu.
@@ -177,7 +181,7 @@ public class BotHandlers : IBotHandlers
         return payload.Action switch
         {
             CallbackActions.Search or CallbackActions.NewSearch => Route<SearchCallbackCommand>(CommandList.COMMAND_SEARCH, callbackQuery, payload),
-            CallbackActions.Artist => Route<ArtistCommand>(CommandList.COMMAND_ARTIST, callbackQuery, payload),
+            CallbackActions.Artist or CallbackActions.Choose => Route<ArtistCommand>(CommandList.COMMAND_ARTIST, callbackQuery, payload),
             CallbackActions.Biography => Route<BiographyCommand>(CommandList.COMMAND_BIOGRAPHY, callbackQuery, payload),
             CallbackActions.Setlists => Route<SetlistsCommand>(CommandList.COMMAND_SETLISTS, callbackQuery, payload),
             CallbackActions.Setlist => Route<SetlistCommand>(CommandList.COMMAND_SETLIST, callbackQuery, payload),

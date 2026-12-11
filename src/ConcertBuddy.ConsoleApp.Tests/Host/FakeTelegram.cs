@@ -12,6 +12,11 @@ internal sealed class FakeTelegram : HttpMessageHandler
 {
     public const int SentMessageId = 100;
 
+    /// <summary>
+    /// The id of every ephemeral message the bot sends (#14); its own message id is 0, as in Telegram.
+    /// </summary>
+    public const int SentEphemeralMessageId = 500;
+
     private const string Message = """{"message_id":100,"date":1,"chat":{"id":10,"type":"private"}}""";
 
     private readonly ConcurrentQueue<string> _updates = new();
@@ -99,6 +104,9 @@ internal sealed class FakeTelegram : HttpMessageHandler
         _requests.Enqueue((method, body));
         switch (method)
         {
+            // Only the receiver sees it (#14): Telegram answers with the ephemeral id and the receiver.
+            case "sendMessage" or "sendRichMessage" when body["ephemeral_message_parameters"] != null:
+                return EphemeralSendResponse(body);
             case "sendMessage":
                 return await SendMessage(body.ToJsonString());
             case "sendRichMessage":
@@ -110,6 +118,9 @@ internal sealed class FakeTelegram : HttpMessageHandler
                 return EditResponse();
             case "deleteMessage":
                 return DeleteResponse();
+            case "editEphemeralMessageText":
+            case "deleteEphemeralMessage":
+                return Ok("true");
             case "answerCallbackQuery":
             case "answerInlineQuery":
             case "sendChatAction":
@@ -138,6 +149,18 @@ internal sealed class FakeTelegram : HttpMessageHandler
     private readonly ConcurrentQueue<(string Method, JsonNode Body)> _profileRequests = new();
 
     public Func<HttpResponseMessage> DeleteResponse { get; set; } = () => Ok("true");
+
+    /// <summary>
+    /// The answer to a sendMessage or sendRichMessage with ephemeral parameters: by default the ephemeral message in a group.
+    /// </summary>
+    public Func<JsonNode, HttpResponseMessage> EphemeralSendResponse { get; set; } = _ => Ok(EphemeralMessage);
+
+    public const string EphemeralMessage = """{"message_id":0,"ephemeral_message_id":500,"date":1,"chat":{"id":10,"type":"group","title":"T"}}""";
+
+    public static HttpResponseMessage BadRequest(string description)
+    {
+        return Json(HttpStatusCode.BadRequest, $$"""{"ok":false,"error_code":400,"description":"Bad Request: {{description}}"}""");
+    }
 
     /// <summary>
     /// A JSON request as it is; an upload (multipart form) as an object of its fields, a file as its name and size.

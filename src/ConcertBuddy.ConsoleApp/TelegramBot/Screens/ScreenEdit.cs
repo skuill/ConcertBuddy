@@ -7,32 +7,35 @@ public sealed class ScreenEdit : IDisposable
 {
     private readonly ScreenSender _sender;
     private readonly ScreenVersions _versions;
-    private readonly long _chatId;
-    private readonly int _messageId;
+    private readonly ScreenMessage _message;
     private readonly long _version;
     private readonly TimeProvider _timeProvider;
 
-    internal ScreenEdit(ScreenSender sender, ScreenVersions versions, TimeProvider timeProvider, long chatId, int messageId)
+    internal ScreenEdit(ScreenSender sender, ScreenVersions versions, TimeProvider timeProvider, ScreenMessage message)
     {
         _sender = sender;
         _versions = versions;
         _timeProvider = timeProvider;
-        _chatId = chatId;
-        _messageId = messageId;
-        _version = versions.Begin(chatId, messageId);
+        _message = message;
+        _version = versions.Begin(message);
     }
+
+    /// <summary>
+    /// False when a newer tap on the message took over.
+    /// </summary>
+    public bool IsLatest => _versions.IsLatest(_message, _version);
 
     /// <summary>
     /// False when a newer tap on the message took over: the screen is dropped and the message keeps the newer one.
     /// </summary>
     public async Task<bool> EditAsync(Screen screen)
     {
-        if (!_versions.IsLatest(_chatId, _messageId, _version))
+        if (!IsLatest)
         {
             return false;
         }
 
-        await _sender.EditAsync(_chatId, _messageId, screen);
+        await _sender.EditAsync(_message, screen);
         return true;
     }
 
@@ -60,6 +63,6 @@ public sealed class ScreenEdit : IDisposable
 
     public void Dispose()
     {
-        _versions.End(_chatId, _messageId, _version);
+        _versions.End(_message, _version);
     }
 }

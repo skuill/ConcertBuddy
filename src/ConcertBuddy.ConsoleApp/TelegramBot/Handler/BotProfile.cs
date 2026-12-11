@@ -28,6 +28,14 @@ public sealed class BotProfile
         new BotCommand { Command = "about", Description = "Sources, code and support" },
     };
 
+    /// <summary>
+    /// The same commands in groups, ephemeral (#14): chosen from the menu, the command and the bot's answer are seen only by
+    /// the one who sent it, so a search does not fill the chat. The chosen artist is posted for everyone.
+    /// </summary>
+    public static readonly IReadOnlyList<BotCommand> GroupCommands = Commands
+        .Select(command => new BotCommand { Command = command.Command, Description = command.Description, IsEphemeral = true })
+        .ToArray();
+
     private readonly ITelegramBotClient _botClient;
     private readonly ILogger<BotProfile> _logger;
 
@@ -43,7 +51,7 @@ public sealed class BotProfile
         {
             await _botClient.SetMyCommands(Commands, cancellationToken: cancellationToken);
             // In groups the menu shows the same commands: there the bot sees only commands, so they matter even more.
-            await _botClient.SetMyCommands(Commands, new BotCommandScopeAllGroupChats(), cancellationToken: cancellationToken);
+            await _botClient.SetMyCommands(GroupCommands, new BotCommandScopeAllGroupChats(), cancellationToken: cancellationToken);
             await _botClient.SetMyDescription(Description, cancellationToken: cancellationToken);
             await _botClient.SetMyShortDescription(ShortDescription, cancellationToken: cancellationToken);
         }

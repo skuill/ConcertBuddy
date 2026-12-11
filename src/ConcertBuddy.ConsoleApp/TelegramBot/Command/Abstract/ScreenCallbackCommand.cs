@@ -7,7 +7,8 @@ using Telegram.Bot.Types;
 namespace ConcertBuddy.ConsoleApp.TelegramBot.Command.Abstract;
 
 /// <summary>
-/// A button that replaces the screen of its own message (#48).
+/// A button that replaces the screen of its own message (#48). In a group, someone else's screen is not replaced: the
+/// user who tapped gets their own copy (#14).
 /// </summary>
 public abstract class ScreenCallbackCommand : AbstractCommand<Message?, CallbackQuery>
 {
@@ -45,11 +46,25 @@ public abstract class ScreenCallbackCommand : AbstractCommand<Message?, Callback
     /// </summary>
     protected virtual bool ShowsLoading => true;
 
+    /// <summary>
+    /// True when the button is on an ephemeral message, which only the user who tapped sees, and its screen is posted to
+    /// the group instead (#14): an artist chosen from the private search list. Known before <see cref="Prepare"/>.
+    /// </summary>
+    protected bool PostsToGroup { get; private set; }
+
+    /// <summary>
+    /// Whether this button posts its screen to the group when it is on an ephemeral message.
+    /// </summary>
+    protected virtual bool PostsFromEphemeral => false;
+
     public override async Task<Message?> ExecuteAsync()
     {
+        var tapped = Data.Message == null ? null : ScreenMessage.Of(Data.Message, Data.From.Id);
+        PostsToGroup = PostsFromEphemeral && tapped?.IsEphemeral == true;
+
         var arguments = Payload.Split(ArgumentCount);
         var build = arguments == null ? null : Prepare(arguments);
-        if (build == null || Data.Message == null)
+        if (build == null || tapped == null)
         {
             await OutdatedCommand.AnswerAsync(TelegramBotClient, Data);
             Result = CommandResult.Outdated;
@@ -57,8 +72,23 @@ public abstract class ScreenCallbackCommand : AbstractCommand<Message?, Callback
             return null;
         }
 
+        if (PostsToGroup)
+        {
+            await PostAsync(tapped, build);
+            return Data.Message;
+        }
+
+        var message = await _sender.MessageOfTapAsync(Data);
+        if (message == null)
+        {
+            await TelegramBotClient.AnswerCallbackQuery(Data.Id, CommonScreens.AskYourOwn, showAlert: true);
+            Result = CommandResult.Refused;
+            AnsweredCallback = true;
+            return null;
+        }
+
         // Before anything else: a newer tap on this message from now on keeps its screen over this one (#92).
-        using var edit = _sender.BeginEdit(Data.Message.Chat.Id, Data.Message.MessageId);
+        using var edit = _sender.BeginEdit(message);
 
         // At once: MusicBrainz may take several seconds, the button must not spin all that time.
         await TelegramBotClient.AnswerCallbackQuery(Data.Id, AnswerText);
@@ -76,5 +106,27 @@ public abstract class ScreenCallbackCommand : AbstractCommand<Message?, Callback
         }
         Result = await edit.EditAsync(result.Screen) ? result.Result : CommandResult.Superseded;
         return Data.Message;
+    }
+
+    /// <summary>
+    /// The screen goes to the group for everyone, owned by the user who tapped, and their private message goes away. A
+    /// screen that did not load (busy, gone) stays in the private message with its Try again, and nothing is posted.
+    /// </summary>
+    private async Task PostAsync(ScreenMessage ephemeral, Func<Task<ScreenResult>> build)
+    {
+        using var edit = _sender.BeginEdit(ephemeral);
+        await TelegramBotClient.AnswerCallbackQuery(Data.Id, AnswerText);
+        AnsweredCallback = true;
+
+        var result = await edit.BuildWithLoadingAsync(build);
+        if (result.Result != CommandResult.Found || !edit.IsLatest)
+        {
+            Result = await edit.EditAsync(result.Screen) ? result.Result : CommandResult.Superseded;
+            return;
+        }
+
+        await _sender.PostAsync(ephemeral.ChatId, result.Screen, Data.From);
+        await _sender.TryDeleteAsync(ephemeral);
+        Result = result.Result;
     }
 }

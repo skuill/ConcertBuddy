@@ -22,12 +22,14 @@ public class InfoCallbackCommand : ScreenCallbackCommand
 
     protected override int ArgumentCount => 0;
 
+    private bool InGroup => Data.Message != null && ScreenSender.IsGroup(Data.Message.Chat);
+
     protected override Func<Task<ScreenResult>>? Prepare(string[] arguments)
     {
         Screen? screen = Payload.Action switch
         {
-            CallbackActions.Menu => _screens.Start(Data.From.FirstName),
-            CallbackActions.Help => _screens.Help(),
+            CallbackActions.Menu => _screens.Start(Data.From.FirstName, InGroup),
+            CallbackActions.Help => _screens.Help(InGroup),
             CallbackActions.About => _screens.About(),
             _ => null,
         };

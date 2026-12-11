@@ -38,11 +38,11 @@ public class SearchScreensTest
         ScreenDump.Of(result.Screen).ShouldBe("""
             Choose the artist for <b>Metallica</b>:
             ---
-            🇺🇸 Metallica · Group · United States · 1981 - → a|65f4f0c5-ef9e-490c-aee3-909e7ae6b2ab|0|Metallica
-            🎤 Artist 2 · Person → a|00000000-0000-0000-0000-000000000002|0|Metallica
-            🎤 Artist 3 · Person → a|00000000-0000-0000-0000-000000000003|0|Metallica
-            🎤 Artist 4 · Person → a|00000000-0000-0000-0000-000000000004|0|Metallica
-            🎤 Artist 5 · Person → a|00000000-0000-0000-0000-000000000005|0|Metallica
+            🇺🇸 Metallica · Group · United States · 1981 - → c|65f4f0c5-ef9e-490c-aee3-909e7ae6b2ab|0|Metallica
+            🎤 Artist 2 · Person → c|00000000-0000-0000-0000-000000000002|0|Metallica
+            🎤 Artist 3 · Person → c|00000000-0000-0000-0000-000000000003|0|Metallica
+            🎤 Artist 4 · Person → c|00000000-0000-0000-0000-000000000004|0|Metallica
+            🎤 Artist 5 · Person → c|00000000-0000-0000-0000-000000000005|0|Metallica
             ❌ → /delete | ➡️ → s|5|Metallica
             preview: none
             """.ReplaceLineEndings("\n"));
@@ -71,6 +71,21 @@ public class SearchScreensTest
             🔄 Not this artist? → s|0|{text} | ❌ → /delete
             preview: none
             """.ReplaceLineEndings("\n"));
+    }
+
+    [Fact]
+    public async Task SearchAsync_NewSearchInAGroup_ListEvenWithOneArtistOfTheName()
+    {
+        // Arrange (#14): in a group the chosen artist is posted for everyone, so the user always chooses.
+        Returns("metallica", 0, TestArtist.Metallica(), TestArtist.Numbered(2));
+
+        // Act
+        var result = await _screens.SearchAsync("metallica", 0, newSearch: true, opensCard: false);
+
+        // Assert
+        result.Result.ShouldBe(CommandResult.Found);
+        result.Screen.Html.ShouldBe("Choose the artist for <b>metallica</b>:");
+        A.CallTo(() => _music.SearchArtistByMBID(A<string>._)).MustNotHaveHappened();
     }
 
     [Fact]
@@ -116,8 +131,8 @@ public class SearchScreensTest
         ScreenDump.Of(result.Screen).ShouldBe("""
             🤔 Nothing found for <b>ьуефддшсф</b>. Did you mean <b>metallica</b>?
             ---
-            🇺🇸 Metallica · Group · United States · 1981 - → a|65f4f0c5-ef9e-490c-aee3-909e7ae6b2ab|0|metallica
-            🎤 Artist 2 · Person → a|00000000-0000-0000-0000-000000000002|0|metallica
+            🇺🇸 Metallica · Group · United States · 1981 - → c|65f4f0c5-ef9e-490c-aee3-909e7ae6b2ab|0|metallica
+            🎤 Artist 2 · Person → c|00000000-0000-0000-0000-000000000002|0|metallica
             ❌ → /delete
             preview: none
             """.ReplaceLineEndings("\n"));
@@ -186,8 +201,8 @@ public class SearchScreensTest
             Choose the artist for <b>Metallica</b>:
             <i>MusicBrainz is busy, so this comes from Wikidata.</i>
             ---
-            🎤 Metallica · American heavy metal band → a|65f4f0c5-ef9e-490c-aee3-909e7ae6b2ab|0|Metallica
-            🎤 Metallica Tribute → a|00000000-0000-0000-0000-000000000002|0|Metallica
+            🎤 Metallica · American heavy metal band → c|65f4f0c5-ef9e-490c-aee3-909e7ae6b2ab|0|Metallica
+            🎤 Metallica Tribute → c|00000000-0000-0000-0000-000000000002|0|Metallica
             ❌ → /delete
             preview: none
             """.ReplaceLineEndings("\n"));
@@ -207,7 +222,7 @@ public class SearchScreensTest
         ScreenDump.Of(result.Screen).ShouldBe("""
             Choose the artist for <b>Metallica</b> (page 2):
             ---
-            🎤 Artist 6 · Person → a|00000000-0000-0000-0000-000000000006|5|Metallica
+            🎤 Artist 6 · Person → c|00000000-0000-0000-0000-000000000006|5|Metallica
             ⬅️ → s|0|Metallica | ❌ → /delete
             preview: none
             """.ReplaceLineEndings("\n"));
@@ -303,7 +318,7 @@ public class SearchScreensTest
         var data = result.Screen.Keyboard.InlineKeyboard.First().Single().CallbackData!;
         data.ShouldStartWith("~");
         _codec.TryDecode(data, out var payload).ShouldBeTrue();
-        payload.ShouldBe(new CallbackPayload(CallbackActions.Artist, $"{TestArtist.MetallicaMbid}|0|{text}"));
+        payload.ShouldBe(new CallbackPayload(CallbackActions.Choose, $"{TestArtist.MetallicaMbid}|0|{text}"));
     }
 
     [Fact]

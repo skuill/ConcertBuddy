@@ -97,7 +97,10 @@ public class InfoScenarioTest : BotHostTestBase
         commands.ShouldBe(new[] { "search - Find an artist: /search Metallica", "help - How to use the bot", "about - Sources, code and support" });
         profile[0].Body["scope"].ShouldBeNull();
         profile[1].Body["scope"]!["type"]!.GetValue<string>().ShouldBe("all_group_chats");
-        profile[1].Body["commands"]!.ToJsonString().ShouldBe(profile[0].Body["commands"]!.ToJsonString());
+        // The same commands in groups, ephemeral: the command and the answer are seen only by the sender (#14).
+        var groupCommands = profile[1].Body["commands"]!.AsArray().Select(x => $"{x!["command"]} - {x["description"]} - {x["is_ephemeral"]}");
+        groupCommands.ShouldBe(commands.Select(x => $"{x} - true"));
+        profile[0].Body["commands"]!.AsArray().ShouldAllBe(x => x!["is_ephemeral"] == null);
         profile[2].Body["description"]!.GetValue<string>().ShouldBe(BotProfile.Description);
         profile[3].Body["short_description"]!.GetValue<string>().ShouldBe(BotProfile.ShortDescription);
     }

@@ -22,6 +22,12 @@ public static class CallbackActions
     public const string Artist = "a";
 
     /// <summary>
+    /// An artist chosen from the search list: mbid|offset|text, like <see cref="Artist"/>. From the private list in a group
+    /// the card is posted for everyone (#14); the way back to the card from its screens stays <see cref="Artist"/>.
+    /// </summary>
+    public const string Choose = "c";
+
+    /// <summary>
     /// The full biography of an artist: mbid.
     /// </summary>
     public const string Biography = "b";
