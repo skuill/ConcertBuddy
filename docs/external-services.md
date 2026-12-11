@@ -8,7 +8,7 @@ How the bot calls the music services. Settings: `src/MusicSearcher/Http/` (`Musi
 | Setlist.fm | our key: 2 requests per second and 1,440 per day | 2 requests per second, retries, 10 seconds at most, a `404` means "no data" |
 | Lyrics sites (LyricsScraperNET) | | 10 seconds per provider (`ProviderTimeout` of the library) |
 | Wikidata and Wikipedia | 200 requests a minute with a User-Agent that names the client and a contact, at most 3 at once | own User-Agent, 3 requests per second, one retry, 5 seconds for the whole artist (three calls); the biography, the article link and the second turn of the artist search and card |
-| ListenBrainz | needs a token; its [API docs](https://listenbrainz.readthedocs.io/en/latest/users/api/index.html) ask for at most 1 call per second and a User-Agent with the version and a contact; may show a browser check page instead of the API | 1 request per second, own User-Agent, one retry, the top tracks cached for a day |
+| ListenBrainz | needs a token; its [API docs](https://listenbrainz.readthedocs.io/en/latest/users/api/index.html) ask for at most 1 call per second and a User-Agent with the version and a contact; may show a browser check page instead of the API | 1 request per second, own User-Agent, one retry, the top tracks and the listeners of artists cached for a day, 2 seconds for the listeners of a search |
 | Yandex Music | | the client library takes no `HttpClient`: no retries, no timeout of ours |
 
 ## Retries and timeouts
@@ -36,7 +36,7 @@ Requests over the limit wait in a queue of up to 20 requests; when the queue is 
 
 ## Cache
 
-The MusicBrainz client asks `MemoryRequestCache` before every request, by the request URL: the artist search, the artist by MBID and the recording search of a track come from memory for a day, within 16 MB. An error answer is not cached. `WikipediaServiceClient` keeps the artist of an MBID for a day, also "Wikidata has no such artist" (up to 1,024 artists); a timeout or an error is not cached. `ListenBrainzServiceClient` keeps the top tracks of an MBID for a day. On top of it `MusicSearcherClient` keeps the full artist (with what the other services know) for 10 minutes. All of them live as long as the bot runs; a restart starts empty.
+The MusicBrainz client asks `MemoryRequestCache` before every request, by the request URL: the artist search, the artist by MBID and the recording search of a track come from memory for a day, within 16 MB. An error answer is not cached. `WikipediaServiceClient` keeps the artist of an MBID for a day, also "Wikidata has no such artist" (up to 1,024 artists); a timeout or an error is not cached. `ListenBrainzServiceClient` keeps the top tracks of an MBID and the listeners of an artist for a day (up to 10,000 artists, also "ListenBrainz does not know it"). `WikipediaServiceClient` keeps the spelling suggestion of a search text for a day. On top of it `MusicSearcherClient` keeps the full artist (with what the other services know) for 10 minutes. All of them live as long as the bot runs; a restart starts empty.
 
 ## In turn: MusicBrainz, Wikipedia, MusicBrainz
 
@@ -53,6 +53,14 @@ What Wikidata and Wikipedia give (#100):
 - A busy Wikidata search answers `200` with the error `cirrussearch-too-busy-error` and no data. `WikimediaBusyHandler` makes it a `503`, so the search gets its one retry a second later like any busy answer (#100).
 
 The other screens that need the artist (setlists, upcoming, top tracks, biography) get the same Wikipedia card, so they work while MusicBrainz is busy. Playing a track still needs MusicBrainz for the recording search.
+
+## The artist search (#49)
+
+`ArtistSearch` (`docs/screens.md`) asks three services:
+
+- **MusicBrainz**, the artist search with the words of the text, escaped (`SearchQuery.Plain`). It finds the same as the plain search of the website (`dismax=true`, checked on 15 texts) and goes through the same cache, retries and turns as before. A search that finds no close artist may ask once more for names with one typo per word (`SearchQuery.Similar`, `word~1`; two typos found more wrong artists). That call has no Wikidata turn: when it fails, a `Warning` and the user sees what the first search found.
+- **ListenBrainz**, `POST /1/popularity/artist` with up to 25 MBIDs and the token: `total_user_count` of every artist it knows, `null` for the others. The body goes with its length: ListenBrainz answers a chunked body (what `JsonContent` of .NET sends) with `400`. Asked only for the MBIDs not in the cache, within 2 seconds; when it does not answer, the search goes on with what is cached (a `Warning`). The inline search reads only the cache. Live on 2026-12-11: Nirvana (US) 436,672 users, Nirvana (UK) 10,148; Kate Bush 167,684, the band Bush 143,715, which is why the name decides before the listeners.
+- **Wikipedia**, the spelling suggestion of the English Wikipedia search (`list=search&srinfo=suggestion`): "metalika" is "metallica", "sistem of a down" is "system of a down". It fixes typos, not other scripts, and it suggests changes to correct names too ("rammstein" to "ramstein"), so the search takes it only when the typed text found no close artist and the suggestion does. Within the usual 5 seconds of Wikipedia; when it does not answer, a `Warning` and the next turn.
 
 ## Wikipedia and ListenBrainz on every card
 

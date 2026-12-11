@@ -1,4 +1,4 @@
-namespace ConcertBuddy.ConsoleApp.Search;
+namespace MusicSearcher.Search;
 
 /// <summary>
 /// A text typed with the wrong keyboard layout: "ьуефддшсф" is "metallica" typed on the Russian layout, "rbyj" is

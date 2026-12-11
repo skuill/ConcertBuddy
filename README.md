@@ -44,7 +44,8 @@ Just write the artist/band name to the **[ConcertBuddy](https://t.me/concert_bud
 A few of the things you can do with ConcertBuddy:
 * ✅ Search artist / band by name
   * `MusicBrainz`, `Wikidata` when MusicBrainz is busy
-  * An exact name opens the artist at once; a name typed in the wrong keyboard layout is understood
+  * Namesakes in the order of their listeners on `ListenBrainz`; the artist people mean opens at once
+  * Typos, the wrong keyboard layout and extra words ("Metallica One") are understood
 * ✅ Read artist / band biography, with the photo
   * `Wikipedia`
 * ✅ View setlists from recent concerts, as a table with covers, guests and encores

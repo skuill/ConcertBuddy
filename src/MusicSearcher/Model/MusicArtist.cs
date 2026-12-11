@@ -48,6 +48,8 @@ public class MusicArtist : MusicArtistBase, IEnumerable<MusicArtistBase>
 
     public override Uri? ExternalUrl => GetFirstNonDefaultValue(x => x.ExternalUrl);
 
+    public override IReadOnlyList<string> Aliases => _musicArtists.Select(x => x.Aliases).FirstOrDefault(x => x.Count > 0) ?? Array.Empty<string>();
+
     private T? GetFirstNonDefaultValue<T>(Func<MusicArtistBase, T> selector)
     {
         return _musicArtists.Select(selector).FirstOrDefault(x => !EqualityComparer<T>.Default.Equals(x, default));

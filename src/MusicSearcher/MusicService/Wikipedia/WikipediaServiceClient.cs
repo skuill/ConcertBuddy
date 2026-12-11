@@ -10,9 +10,10 @@ namespace MusicSearcher.MusicService.Wikipedia;
 /// <summary>
 /// Wikipedia and Wikidata in place of Last.fm (#100). By the MBID: the Wikidata item with that MusicBrainz artist ID,
 /// its name and short description, and the lead of its Wikipedia article (<see cref="WikimediaApi.ArticleLanguages"/>).
-/// By a name, when MusicBrainz is busy: the Wikidata items that have a MusicBrainz artist ID.
+/// By a name, when MusicBrainz is busy: the Wikidata items that have a MusicBrainz artist ID. For a search that finds no
+/// close artist: the spelling suggestion of the Wikipedia search (#49).
 /// </summary>
-public sealed class WikipediaServiceClient : IMusicServiceClient, IDisposable
+public sealed class WikipediaServiceClient : IMusicServiceClient, ISpellingSuggestionSource, IDisposable
 {
     /// <summary>
     /// The whole wait for one artist or one search, retries included: the card waits for it after MusicBrainz.
@@ -92,6 +93,26 @@ public sealed class WikipediaServiceClient : IMusicServiceClient, IDisposable
                 .Select(entity => new WikipediaMusicArtist(entity.Mbid!, entity, article: null))
                 .ToList<MusicArtistBase>();
         });
+    }
+
+    /// <inheritdoc />
+    /// <remarks>Null also when the suggestion is the text itself in another case.</remarks>
+    public async Task<string?> SuggestSpelling(string text)
+    {
+        var key = "suggestion:" + text;
+        if (_cache.TryGetValue(key, out string? cached))
+        {
+            return cached;
+        }
+
+        var suggestion = await WithinTimeoutAsync("the spelling suggestion", cancellationToken => _api.SuggestSpellingAsync(text, cancellationToken));
+        if (string.Equals(suggestion, text, StringComparison.OrdinalIgnoreCase))
+        {
+            suggestion = null;
+        }
+
+        _cache.Set(key, suggestion, new MemoryCacheEntryOptions { Size = 1, AbsoluteExpirationRelativeToNow = CacheLifetime });
+        return suggestion;
     }
 
     public Task<MusicArtistBase> SearchArtistByName(string name)

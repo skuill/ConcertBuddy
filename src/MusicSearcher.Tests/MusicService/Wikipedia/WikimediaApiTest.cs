@@ -191,6 +191,34 @@ public class WikimediaApiTest
             .StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
     }
 
+    [Fact]
+    public async Task SuggestSpellingAsync_Suggestion_TheSuggestionAndTheTextInTheRequest()
+    {
+        // Arrange: a real answer (2026-12-11).
+        var handler = Answer("""{"batchcomplete":true,"continue":{"sroffset":1,"continue":"-||"},"query":{"searchinfo":{"suggestion":"metallica","suggestionsnippet":"metallica"},"search":[{"ns":0,"title":"Rey Misterio","pageid":1927529}]}}""");
+
+        // Act
+        var result = await CreateApi(handler).SuggestSpellingAsync("metalika & co", CancellationToken.None);
+
+        // Assert
+        result.ShouldBe("metallica");
+        Url(handler).ShouldBe(
+            "https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&list=search&srinfo=suggestion&srprop=&srlimit=1&srsearch=metalika & co");
+        handler.LastRequest!.RequestUri!.Query.ShouldEndWith("srsearch=metalika%20%26%20co");
+    }
+
+    [Theory]
+    [InlineData("""{"batchcomplete":true,"query":{"search":[{"ns":0,"title":"Nirvana (band)","pageid":21231}]}}""")]
+    [InlineData("""{"batchcomplete":true,"query":{"searchinfo":{"suggestion":""},"search":[]}}""")]
+    public async Task SuggestSpellingAsync_NoSuggestion_Null(string json)
+    {
+        // Act
+        var result = await CreateApi(Answer(json)).SuggestSpellingAsync("Nirvana", CancellationToken.None);
+
+        // Assert
+        result.ShouldBeNull();
+    }
+
     private static FakeHttpMessageHandler Answer(string json)
     {
         return new FakeHttpMessageHandler(() => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") });

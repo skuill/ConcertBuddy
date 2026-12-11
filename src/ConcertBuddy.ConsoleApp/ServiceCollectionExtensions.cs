@@ -14,6 +14,7 @@ using MusicSearcher.MusicService.ListenBrainz;
 using MusicSearcher.MusicService.SetlistFm;
 using MusicSearcher.MusicService.Wikipedia;
 using MusicSearcher.MusicService.Yandex;
+using MusicSearcher.Search;
 using Serilog;
 using Serilog.Extensions.Logging;
 using SetlistNet;
@@ -68,6 +69,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<ScreenVersions>();
         services.AddSingleton<ScreenOwners>();
         services.AddTransient<ScreenSender>();
+        services.AddScoped<ArtistSearch>();
         services.AddScoped<SearchScreens>();
         services.AddScoped<ArtistScreens>();
         services.AddScoped<SetlistScreens>();

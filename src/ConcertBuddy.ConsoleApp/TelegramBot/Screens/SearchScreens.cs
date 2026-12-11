@@ -4,6 +4,7 @@ using ConcertBuddy.ConsoleApp.TelegramBot.Command.Abstract;
 using MusicSearcher;
 using MusicSearcher.Model.Abstract;
 using MusicSearcher.MusicService;
+using MusicSearcher.Search;
 using System.Globalization;
 using Telegram.Bot.Types.ReplyMarkups;
 
@@ -36,13 +37,13 @@ public sealed class SearchScreens
     /// </summary>
     public const string WikipediaNote = "MusicBrainz is busy, so this comes from Wikipedia.";
 
-    private readonly IMusicSearcherClient _musicSearcher;
+    private readonly ArtistSearch _search;
     private readonly CallbackCodec _codec;
     private readonly ArtistScreens _artistScreens;
 
-    public SearchScreens(IMusicSearcherClient musicSearcher, CallbackCodec codec, ArtistScreens artistScreens)
+    public SearchScreens(ArtistSearch search, CallbackCodec codec, ArtistScreens artistScreens)
     {
-        _musicSearcher = musicSearcher;
+        _search = search;
         _codec = codec;
         _artistScreens = artistScreens;
     }
@@ -58,29 +59,38 @@ public sealed class SearchScreens
     }
 
     /// <summary>
-    /// A page of the search. A new search (not a page turn or the way back from a card) opens the card at once when one
-    /// artist has exactly the typed name, and tries the other keyboard layout when nothing is found (#94). In a group the
-    /// card is never opened at once (<paramref name="opensCard"/> false): the user chooses from the list, and the chosen
-    /// artist is posted for everyone (#14).
+    /// A page of the search (<see cref="ArtistSearch"/>, #49). A new search (not a page turn or the way back from a card)
+    /// opens the card at once when one artist is clearly the one (#94). When no artist is close to the text, the list
+    /// of another spelling says what was searched instead, so the result is no surprise. In a group the card is never
+    /// opened at once (<paramref name="opensCard"/> false): the user chooses from the list, and the chosen artist is
+    /// posted for everyone (#14).
     /// </summary>
     public async Task<ScreenResult> SearchAsync(string text, int offset, bool newSearch = false, bool opensCard = true)
     {
-        List<MusicArtistBase> artists;
+        ArtistSearchResult found;
         try
         {
-            artists = (await _musicSearcher.SearchArtistsByName(text, limit: PageSize, offset: offset)).ToList();
+            found = await _search.SearchAsync(text, offset, PageSize, newSearch ? ArtistSearchMode.NewSearch : ArtistSearchMode.Page);
         }
         catch (MusicServiceUnavailableException exception)
         {
             return CommonScreens.Unavailable(exception.Service, _codec.Encode(CallbackActions.NewSearch, Number(offset), text));
         }
 
-        if (artists.Count > 0)
+        if (found.Artists.Count > 0)
         {
-            var match = newSearch && opensCard && offset == 0 ? ConfidentMatch(text, artists) : null;
-            return match != null
-                ? await _artistScreens.CardAsync(match.MBID!, 0, text, confidentMatch: true)
-                : new ScreenResult(List(text, artists, offset), CommandResult.Found);
+            if (found.Confident != null && opensCard)
+            {
+                return await _artistScreens.CardAsync(found.Confident.MBID!, 0, text, confidentMatch: true);
+            }
+
+            var title = found.Kind switch
+            {
+                ArtistSearchKind.OtherLayout or ArtistSearchKind.Spelling => $"🤔 No artist named <b>{ScreenText.Html(text)}</b>. Did you mean <b>{ScreenText.Html(found.Text)}</b>?",
+                ArtistSearchKind.Similar => $"🤔 No artist named <b>{ScreenText.Html(text)}</b>. Close names:",
+                _ => null,
+            };
+            return new ScreenResult(List(found.Text, found.Artists, offset, found.HasNextPage, title), CommandResult.Found);
         }
 
         if (offset > 0)
@@ -88,55 +98,10 @@ public sealed class SearchScreens
             return new ScreenResult(NoMorePages(text, offset), CommandResult.NotFound);
         }
 
-        return newSearch ? await OtherLayoutAsync(text) : new ScreenResult(NotFound(text), CommandResult.NotFound);
-    }
-
-    /// <summary>
-    /// The one artist whose name is the typed text (letters and digits, any case), or null when there is none or several:
-    /// "Nirvana" has two bands, so the list stays.
-    /// </summary>
-    private static MusicArtistBase? ConfidentMatch(string text, List<MusicArtistBase> artists)
-    {
-        var typed = Letters(text);
-        var matches = artists.Where(artist => !string.IsNullOrEmpty(artist.MBID) && Letters(artist.Name ?? string.Empty) == typed).ToList();
-        return typed.Length > 0 && matches.Count == 1 ? matches[0] : null;
-    }
-
-    private static string Letters(string text)
-    {
-        return string.Concat(text.Where(char.IsLetterOrDigit)).ToLowerInvariant();
-    }
-
-    /// <summary>
-    /// Nothing found: the same text typed on the other keyboard layout, "ьуефддшсф" for "metallica". The list says what was
-    /// searched instead, so the result is no surprise.
-    /// </summary>
-    private async Task<ScreenResult> OtherLayoutAsync(string text)
-    {
-        var swapped = KeyboardLayout.Swap(text);
-        if (swapped != text)
-        {
-            List<MusicArtistBase> artists;
-            try
-            {
-                artists = (await _musicSearcher.SearchArtistsByName(swapped, limit: PageSize, offset: 0)).ToList();
-            }
-            catch (MusicServiceUnavailableException exception)
-            {
-                return CommonScreens.Unavailable(exception.Service, _codec.Encode(CallbackActions.NewSearch, Number(0), text));
-            }
-
-            if (artists.Count > 0)
-            {
-                var title = $"🤔 Nothing found for <b>{ScreenText.Html(text)}</b>. Did you mean <b>{ScreenText.Html(swapped)}</b>?";
-                return new ScreenResult(List(swapped, artists, 0, title), CommandResult.Found);
-            }
-        }
-
         return new ScreenResult(NotFound(text), CommandResult.NotFound);
     }
 
-    private Screen List(string text, List<MusicArtistBase> artists, int offset, string? title = null)
+    private Screen List(string text, IReadOnlyList<MusicArtistBase> artists, int offset, bool hasNextPage, string? title = null)
     {
         var rows = artists
             .Select(artist => new[]
@@ -146,7 +111,7 @@ public sealed class SearchScreens
                     _codec.Encode(CallbackActions.Choose, artist.MBID ?? string.Empty, Number(offset), text)),
             })
             .ToList();
-        rows.Add(Navigation(text, offset, hasNextPage: artists.Count == PageSize));
+        rows.Add(Navigation(text, offset, hasNextPage));
 
         var page = offset == 0 ? string.Empty : $" (page {(offset / PageSize) + 1})";
         var html = title ?? $"Choose the artist for <b>{ScreenText.Html(text)}</b>{page}:";
