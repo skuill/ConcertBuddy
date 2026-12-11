@@ -59,7 +59,7 @@ docker logs -f concertbuddy-check
 
 Stop any other run of the dev bot first (one token, one poller), and remove the container and the image afterwards.
 
-Inline mode is checked in any chat with `@<dev bot username> metallica`. It needs inline mode on for the dev bot in BotFather, and inline feedback (`/setinlinefeedback`) for the sent card to get the Wikipedia lead and photo; without feedback the card stays light.
+Inline mode is checked in any chat with `@<dev bot username> metallica`. It needs inline mode on for the dev bot in BotFather (the start line "Telegram modes" says whether Telegram has it), and inline feedback (`/setinlinefeedback`) for the sent card to get the Wikipedia lead and photo; without feedback the card stays light.
 
 Groups (#14) are checked in a test group where the dev bot is a member but not an admin: `/search` from the group menu (the app may need a while, or the chat reopened, to show the new menu), a reply to the private hint with a name, an artist from the private list (the card is posted for everyone with "Asked by"), then a tap on that card. Someone else's tap needs a second account; without one, restart the container: the bot forgets who asked, so every tap on an older card gets a private copy.
 

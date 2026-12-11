@@ -68,6 +68,45 @@ public class BotHostTest : BotHostTestBase
     }
 
     [Fact]
+    public async Task Start_GuestModeOffInBotFather_LogsTheTelegramModes()
+    {
+        // Arrange: what getMe says about the switches of BotFather.
+        var telegram = new FakeTelegram
+        {
+            GetMeResponse = () => FakeTelegram.Ok("""{"id":123456,"is_bot":true,"first_name":"TestBot","username":"test_bot","supports_inline_queries":true,"supports_guest_queries":false}"""),
+        };
+        using var host = CreateHost(telegram);
+
+        // Act
+        await host.StartAsync(Token);
+        await WaitUntil(() => Logs.Entries.Any(x => x.Message.StartsWith("Telegram modes:")), () => State(telegram));
+        await host.StopAsync(Token).WaitAsync(SafetyTimeout, Token);
+
+        // Assert
+        var line = Logs.Entries.Single(x => x.Message.StartsWith("Telegram modes:"));
+        (line.Level, line.Message).ShouldBe((LogLevel.Information, "Telegram modes: inline on, guest off"));
+    }
+
+    [Fact]
+    public async Task Start_GuestModeOnInBotFather_LogsItOn()
+    {
+        // Arrange
+        var telegram = new FakeTelegram
+        {
+            GetMeResponse = () => FakeTelegram.Ok("""{"id":123456,"is_bot":true,"first_name":"TestBot","username":"test_bot","supports_inline_queries":false,"supports_guest_queries":true}"""),
+        };
+        using var host = CreateHost(telegram);
+
+        // Act
+        await host.StartAsync(Token);
+        await WaitUntil(() => Logs.Entries.Any(x => x.Message.StartsWith("Telegram modes:")), () => State(telegram));
+        await host.StopAsync(Token).WaitAsync(SafetyTimeout, Token);
+
+        // Assert
+        Logs.Entries.Single(x => x.Message.StartsWith("Telegram modes:")).Message.ShouldBe("Telegram modes: inline off, guest on");
+    }
+
+    [Fact]
     public async Task Update_UserKeySecretSet_LogsPseudonymousKeyNotTheUserId()
     {
         // Arrange

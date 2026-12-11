@@ -117,4 +117,4 @@ Every button press is answered, otherwise the button keeps spinning. Screen comm
 
 ## Results
 
-A screen command reports `Found`, `NotFound`, `Unavailable`, `Outdated` or `Superseded` (a newer tap on the message took over, see above) for the log line of the update (`docs/logging.md`). A music service that did not answer is `Unavailable`, never "nothing found".
+A screen command reports `Found`, `NotFound`, `Unavailable`, `Outdated`, `Superseded` (a newer tap on the message took over, see above) or `Refused` (someone else's screen in a group, see Groups) for the log line of the update (`docs/logging.md`). A music service that did not answer is `Unavailable`, never "nothing found".

@@ -17,7 +17,7 @@ internal sealed class FakeTelegram : HttpMessageHandler
     /// </summary>
     public const int SentEphemeralMessageId = 500;
 
-    private const string Message = """{"message_id":100,"date":1,"chat":{"id":10,"type":"private"}}""";
+    public const string Message = """{"message_id":100,"date":1,"chat":{"id":10,"type":"private"}}""";
 
     private readonly ConcurrentQueue<string> _updates = new();
     private readonly SemaphoreSlim _updateArrived = new(0);
