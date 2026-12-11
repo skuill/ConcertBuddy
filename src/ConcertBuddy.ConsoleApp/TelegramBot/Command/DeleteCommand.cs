@@ -31,13 +31,18 @@ public class DeleteCommand : AbstractCommand<Message?, CallbackQuery>
             _logger?.LogError("Command: [{CurrentCommand}]. Unexpected case. [Data] field is null.", CurrentCommand);
             return null;
         }
-        if (Data!.Message == null)
+        // A press without a message: one sent through inline mode (it has inline_message_id instead), or another
+        // callback_query_mode of setMySettings. There is nothing to delete here, so the button is outdated (#14, #48).
+        if (Data.Message == null)
         {
-            _logger?.LogError("Command: [{CurrentCommand}]. Unexpected case. [Data.Message] field is null.", CurrentCommand);
+            await OutdatedCommand.AnswerAsync(TelegramBotClient, Data);
+            Result = CommandResult.Outdated;
+            AnsweredCallback = true;
+            return null;
         }
 
         // In a group (#14): the private list goes away for its receiver only; a screen for everyone only by the one who asked.
-        var message = ScreenMessage.Of(Data.Message!, Data.From.Id);
+        var message = ScreenMessage.Of(Data.Message, Data.From.Id);
         if (message.IsEphemeral)
         {
             await _sender.TryDeleteAsync(message);

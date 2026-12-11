@@ -4,11 +4,14 @@ The bot logs with Serilog, settings are in the `Serilog` section of `appsettings
 
 ## What the bot logs
 
-At the start, after the line with the version, one line tells which music services are on and which setting an optional one misses:
+At the start, after the line with the version, one line tells which music services are on and which setting an optional one misses, and one which modes of BotFather Telegram has for the bot (from `getMe`):
 
 ```
 Music services: MusicBrainz on, Wikipedia on, Setlist.fm on, ListenBrainz off (no ListenBrainzToken), Yandex Music on
+Telegram modes: inline on, guest off
 ```
+
+Without inline mode Telegram sends no inline queries (the search by name, Send to a chat). Guest mode (answers in chats the bot is not in, #14) is off for both bots: Telegram allows it only for a bot with a Fragment username.
 
 At the `Information` level every update gets one line:
 
@@ -68,3 +71,5 @@ When ListenBrainz does not answer the top tracks, a `Warning` says so ("ListenBr
 ## When Telegram is not available
 
 The first failed attempt gets one line, `Warning` for a temporary problem and `Error` for any other. The next attempts are at the `Debug` level. When polling works again, one `Information` line says so. Between the attempts the bot waits `retry_after` if Telegram sent it, otherwise 1, 2, 4 and up to 60 seconds. An invalid token (`401`) stops the bot.
+
+A request of a command that gets "Too Many Requests" (`429`, a flood in a group, fast taps) is sent again by the Telegram client after `retry_after` seconds, when that is at most 60 s, up to 3 sends in all (`ServiceCollectionExtensions.TelegramRetryThresholdSeconds`, `TelegramRetryCount`). Those retries are not logged; a longer wait or the third `429` fails the command (`Error`, the user gets "Something goes wrong").

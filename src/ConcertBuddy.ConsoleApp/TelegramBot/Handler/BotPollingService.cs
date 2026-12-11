@@ -156,7 +156,12 @@ public sealed class BotPollingService : BackgroundService
             _environment.EnvironmentName);
         // A missing key only takes a feature away, so the log tells which ones are off and why.
         _logger.LogInformation("Music services: {Services:l}", _configuration.DescribeMusicServices());
+        // Switched in BotFather, not in the code: without them Telegram sends no inline queries or guest messages (#14).
+        // Guest mode needs a Fragment username of the bot.
+        _logger.LogInformation("Telegram modes: inline {Inline:l}, guest {Guest:l}", OnOff(botUser.SupportsInlineQueries), OnOff(botUser.SupportsGuestQueries));
     }
+
+    private static string OnOff(bool on) => on ? "on" : "off";
 
     private void OnPollingSucceeded()
     {
